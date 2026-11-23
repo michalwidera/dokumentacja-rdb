@@ -142,7 +142,7 @@ Rdzeń zwraca obsługiwalne błędy jako `rdb::Result<T>`; binding przekłada ka
 
 `rdb::fatal()` i `RDB_ASSERT` wywołują osobny, niewracający handler procesu. Domyślnie kończy on hosta przez `abort` (SIGABRT), także kernel Jupyter; binding nie zamienia tej ścieżki na wyjątek Pythona. `xretractor` instaluje własny handler kończący proces z kodem 1 i sprzątaniem IPC. Handler jest polityką całego procesu, a nie pojedynczego Engine. `RDB_NOEXCEPT_CHECK=OFF` nie zmienia tego zachowania. Błędy w funkcji `noexcept` albo podczas destrukcji również nie mają ogólnej gwarancji przeżycia interpretera.
 
-Niepoprawne wejście nie powinno trafiać do ścieżki fatal: kompilator odrzuca m.in. rozplot `&` lub `%` z argumentem równym interwałowi źródła jako `CompileError`. Można poprawić plan i ponownie użyć Engine. Granicę Result, wyjątku C++ oraz SIGABRT sprawdzają testy podprocesów w `test_error_classes.py` i `test_fatal_paths.py`; odmowę rozplotu sprawdzają również regresje `ut_compiler`.
+Niepoprawne wejście nie powinno trafiać do ścieżki fatal: kompilator odrzuca m.in. rozplot `&` lub `%` z argumentem równym interwałowi źródła lub od niego krótszym jako `CompileError`. Można poprawić plan i ponownie użyć Engine. Granicę Result, wyjątku C++ oraz SIGABRT sprawdzają testy podprocesów w `test_error_classes.py` i `test_fatal_paths.py`; odmowę rozplotu sprawdzają również regresje `ut_compiler`.
 
 ## Własność pamięci, NumPy i DLPack
 
@@ -168,6 +168,8 @@ CPU/DLPack nie przypina buforów silnika i nie zapewnia przypiętej pamięci hos
 ## Ograniczenia planu osadzonego
 
 `compile()` odrzuca `DUMP`, `SYSTEM`, `:ROTATION` oraz źródła `DEVICE` jako `CompileError`: wymagają stanu lub fazy wykonania serwisu, których Engine nie ma. Brak pliku wejścia daje opisany wyżej `IOError`. Push ingest z Pythona i cele mobilne nie są dostępne. Pełny serwis oraz jego konfiguracja pozostają domeną `xretractor`.
+
+Osadzony silnik podlega temu samemu [horyzontowi osi czasu](../realizacja-zapytan/algorytm-przegladu-drzewa-zapytan.md#horyzont-osi-czasu). Próba wykonania slotu za horyzontem zgłasza `ConfigError` i ustawia stan `failed`. Opcja automatycznego restartu epoki dotyczy `xretractor`.
 
 ## Źródła i testy kontraktu
 

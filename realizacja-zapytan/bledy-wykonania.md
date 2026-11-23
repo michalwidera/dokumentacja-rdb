@@ -35,6 +35,10 @@ Po SIGABRT albo OOM kill proces nie wykona zwykłego sprzątania. Aktualna jedno
 
 Pusty plan usługi i odpowiedź `no active plan` są poprawnym stanem bezczynnym. Plan zawierający wyłącznie dyrektywy może natomiast dotrzeć do wykonania i dać `plan holds no streams - only directives`; dodaj rzeczywisty strumień. Zasady nazw i blokad opisuje [Wiele instancji i magistrala](../architektura-systemu-przetwarzania-danych/wiele-instancji-i-magistrala.md).
 
+## Horyzont czasu planu
+
+Komunikat `time horizon of the plan reached` podaje następny slot, granicę i strumień o najkrótszym interwale. W trybie `stop` silnik kończy proces kodem `1`. W trybie `restart` monitoruj wpisy o nowych epokach i odnawiaj subskrypcje. Komunikaty `the plan intervals have no common time base` lub `more than int64 steps of the common time base` wymagają zmiany zestawu interwałów. Wstępną kontrolę wykonasz z `xretractor -c --horizon plan.rql`. [Horyzont osi czasu](algorytm-przegladu-drzewa-zapytan.md#horyzont-osi-czasu).
+
 ## Źródła, katalog magazynu i deskryptory
 
 | Fragment diagnostyki | Scenariusz i skutek | Zalecane działanie |

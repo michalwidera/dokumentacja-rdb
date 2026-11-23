@@ -21,11 +21,12 @@ Pojemność `RETENTION` magazynu musi być dodatnia. W dwuczłonowej postaci lic
 | Rekord wyjściowy strumienia | `1 MiB` (`1048576` bajtów) | Suma rozmiarów pól po ustaleniu schematu. |
 | Rekord wejściowy strumienia | `1 MiB` (`1048576` bajtów) | Okno AGSE, suma lub przeplot mogą zbudować wejście większe od rekordu wynikowego. |
 | Suma płaskich elementów rekordów w planie | `2^18` (`262144`) | Ogranicza koszt rozbudowy deskryptorów i wykonania, także przy wielu małych polach. |
+| Wymagana pojemność historii strumienia | `INT_MAX` (`2147483647`) rekordów | Pojemność wyliczona z odczytów konsumentów musi mieścić się w `int`. Budżet historii w RAM jest osobną kontrolą. |
 | Początek logiczny i ogon startowy | `INT_MAX` (`2147483647`) slotów każdy | Wyniki obliczeń kompilatora muszą mieścić się w reprezentacji `int` używanej przez plan. |
 
 Kontrola liczby 148 strumieni po rozwinięciu dotyczy planu z generatorem i następuje przed kopiowaniem jego instancji. Plan bez generatora może przejść ten etap, lecz limit slotu magistrali jest sprawdzany przy rejestracji lub wymianie planu. Rozmiary rekordów i pól są sprawdzane przed budową potencjalnie dużych deskryptorów.
 
-Kompilator podaje strumień oraz przekroczony wymiar, np. `Stream 'x' reads an input record of 1048577 bytes; the limit is 1048576`, `Plan needs 262145 record elements; the limit is 262144 (reached at stream 'x')`, `Stream 'x' has a logical origin of ... slots; the limit is 2147483647` lub analogiczny komunikat o `startup latency`.
+Kompilator podaje strumień oraz przekroczony wymiar, np. `Stream 'x' reads an input record of 1048577 bytes; the limit is 1048576`, `Plan needs 262145 record elements; the limit is 262144 (reached at stream 'x')`, `Stream 'x' has a logical origin of ... slots; the limit is 2147483647` lub analogiczny komunikat o `startup latency`. Przy przekroczeniu pojemności historii komunikat `Stream 'a' needs a history of ... records for stream 's'; the limit is 2147483647` podaje oba strumienie. Limit czasu wykonania planu opisuje [Horyzont osi czasu](../realizacja-zapytan/algorytm-przegladu-drzewa-zapytan.md#horyzont-osi-czasu).
 
 ## Budżet historii w RAM
 

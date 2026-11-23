@@ -138,6 +138,8 @@ Przykładowo dwa pola `to_string` o szerokości `40000` są osobno dopuszczalne,
 
 `has a startup latency of ... slots; the limit is 2147483647` oznacza przekroczenie zakresu ogona wyliczonego dla planu, także przy przeplocie `#`. Nie jest to przekroczenie czasu kompilacji ani limit czasu odczytu `DEVICE`. Zmniejsz okna lub przesunięcia i sprawdź relacje interwałów źródeł; sam fakt, że pojedynczy operator mieści się w limicie, nie wystarcza.
 
+`needs a history of ... records for stream '...'; the limit is 2147483647` podaje potrzebną pojemność oraz konsumenta, który sięga tak daleko. Zmień interwały lub skróć zakres odczytu. Zwiększenie budżetu MiB nie podnosi limitu liczby rekordów.
+
 Początek logiczny wyliczony dla złożonego planu musi mieścić się w typie `int`. Dwa kolejne okna AGSE `@(1,65536)` nad źródłem jednopolowym przekraczają limit `2147483647` slotów. Komunikat zawiera `has a logical origin of ... slots; the limit is ...`. Poprawka zmniejsza szerokości obu okien:
 
 **Błędnie (pełny plan):**
@@ -176,6 +178,8 @@ Brak strumienia w `FROM`, brak pola w schemacie i indeks poza zakresem to trzy r
 | `contributes no contiguous block of fields` | `SELECT aux[_] STREAM result FROM src` | `SELECT aux[_] STREAM result FROM aux` |
 
 Lista pól nie jest sposobem pobierania dowolnego innego strumienia z planu. Odczytuje rekord wejściowy wynikający z `FROM`. Jeżeli chcesz użyć pól z dwóch źródeł jednocześnie, skonstruuj odpowiednie wyrażenie w `FROM`, np. sumę strumieni, i odwołuj się do jego pól.
+
+Komunikat `compiler::expandIndexWildcards: '[_]' source of query '...' has no fields` oznacza naruszony niezmiennik kompilatora. Parser odrzuca już zerowe okno `@(k,0)`, także gdy długość pochodzi z `LET`.
 
 Zwykły `SELECT` może wskazywać producenta zdefiniowanego niżej w pliku, jeżeli cały plan jest acykliczny. Samo przestawienie deklaracji nie naprawia literówki ani cyklu. Inne zasady kolejności obowiązują dla `LET`, `VAR` oraz dołączania `RULE`: ich deklaracje lub cel muszą być już znane parserowi.
 
@@ -244,14 +248,14 @@ SELECT * STREAM result FROM scalar#aux
 
 ### Niedozwolony rozplot lub niereprezentowalny wynik interwału
 
-Operatory `&` i `%` nie przyjmują argumentu równego interwałowi źródła: we wzorze interwału wyniku powstałby zerowy mianownik. Odmowa `You cannot make faster div from slower source` albo `You cannot make faster mod from slower source` oznacza, że wyliczony wynik byłby szybszy od źródła. Sprawdź cały wzór rozplotu, nie tylko dodatniość argumentu.
+Argument `&` lub `%` oznacza interwał drugiej składowej przeplotu i musi być dłuższy od interwału źródła. Przy równości mianownik wzoru jest zerowy. Krótszy argument również powoduje odmowę, ponieważ przeplot ma większą częstość niż obie składowe. Przykłady zakładają źródło `src` o interwale `1` s.
 
 | Fragment komunikatu | Błędnie | Poprawnie |
 | --- | --- | --- |
 | `'&' argument equal to the source interval` | `SELECT * STREAM result FROM src&1` | `SELECT * STREAM result FROM src&2` |
 | `'%' argument equal to the source interval` | `SELECT * STREAM result FROM src%1` | `SELECT * STREAM result FROM src%2` |
-| `You cannot make faster div from slower source` | `SELECT * STREAM result FROM src&1/4` | `SELECT * STREAM result FROM src&2` |
-| `You cannot make faster mod from slower source` | `SELECT * STREAM result FROM src%1/4` | `SELECT * STREAM result FROM src%2` |
+| `'&' argument shorter than the source interval` | `SELECT * STREAM result FROM src&3/4` | `SELECT * STREAM result FROM src&2` |
+| `'%' argument shorter than the source interval` | `SELECT * STREAM result FROM src%3/4` | `SELECT * STREAM result FROM src%2` |
 
 `Stream interval out of representable range - simplify the plan or use coarser intervals` dotyczy interwału **wyliczonego przez kompilator**. Każdy argument może być osobno poprawny, a wynik nie mieścić się w reprezentacji wymiernej. Przykład odmowy (pełny plan):
 
@@ -744,6 +748,7 @@ Te same kontrole parsera i kompilatora działają w żądaniach `xqry -a` oraz `
 | `stream '...' already exists in this instance` | Żądanie ad hoc próbuje ponownie zadeklarować istniejący strumień przez `DECLARE`. Zmień nazwę albo przeładuj cały plan. |
 | `AdHoc RULE supports DO DUMP and DO SET only` | `DO SYSTEM` nie jest dozwolone w regule ad hoc. |
 | `keeps only ... record(s) in memory, but a dump range ... needs ...` | Nowa reguła wymaga głębszej historii niż pierścień działającego strumienia. Skróć zakres albo przeładuj plan z odpowiednią pojemnością. |
+| `Rejected: the time horizon of the plan with this query is ...` | Nowy horyzont jest zbyt blisko bieżącej chwili lub już minął. Dobierz interwał do pozostającego czasu albo rozpocznij nową epokę z pełnym planem. |
 | `engine error: ...` | Zgłoszono naruszenie niezmiennika silnika przez pole `error.response`; zachowaj diagnostykę do zgłoszenia defektu. |
 
 Klient resetu dodaje `xqry: plan reload refused at reset-commit: ...` dla odmowy walidacji. Odmowy na etapach `reset-begin` i `reset-chunk` dotyczą rozpoczęcia lub transferu planu, zanim parser otrzyma kompletny tekst. Plan przesyłany przez reset domyślnie nie może zawierać `DO SYSTEM`; komunikat wymienia regułę i ustawienie `service.unrestricted`. Zasady tej opcji i diagnostykę transferu opisują [Błędy wykonania](../realizacja-zapytan/bledy-wykonania.md#odmowy-poleceń-resetu-i-importu-ad-hoc).
@@ -766,10 +771,10 @@ Katalog opiera się na kontrolach w bieżącej implementacji, a nie wyłącznie 
 | --- | --- |
 | [RQL.g4](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/src/retractor/lib/RQL.g4) | Budowa poleceń, kolejność klauzul, rozróżnienie wyrażeń skalarnych, logicznych i strumieniowych. |
 | [RQLParser.cpp](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/src/retractor/lib/RQLParser.cpp) | Pozycje błędów, liczby i wymiary, opcje źródeł, `LET`/`VAR`, dołączanie reguł, dyrektywy i postać retencji. |
-| [compiler.cpp](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/src/retractor/lib/compiler.cpp) | Odwołania, zależności, operatory, generatory, okna, funkcje, przypisania i zasoby historii. |
+| [compiler.cpp](https://github.com/michalwidera/retractordb/blob/7e5659f4c070b39f1c1a711217fb98548ca60cf4/src/retractor/lib/compiler.cpp) | Odwołania, zależności, operatory, generatory, okna, funkcje, przypisania i zasoby historii. |
 | [expressionShape.cpp](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/src/retractor/lib/expressionShape.cpp) | Odmowy niedozwolonych kombinacji operatora lub funkcji z typem argumentu. |
-| [launcher.cpp](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/src/retractor/launcher.cpp) | Kanały `Parse result:` i `Check result:`, kod odmowy planu oraz zakończenie trybu `-c`. |
-| [executorsmAdHoc.cpp](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/src/retractor/lib/executorsmAdHoc.cpp), [executorsmPlanReload.cpp](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/src/retractor/lib/executorsmPlanReload.cpp) | Przedrostki i ograniczenia odmów ad hoc oraz resetu; walidacja przed zmianą działającego planu. |
-| [test_compiler.cpp](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/test/UnitTest/test_compiler.cpp) | Przypadki odmowy i poprawne warianty kontrolne dla parsera i kompilatora. |
+| [launcher.cpp](https://github.com/michalwidera/retractordb/blob/7e5659f4c070b39f1c1a711217fb98548ca60cf4/src/retractor/launcher.cpp) | Kanały `Parse result:` i `Check result:`, kod odmowy planu oraz zakończenie trybu `-c`. |
+| [executorsmAdHoc.cpp](https://github.com/michalwidera/retractordb/blob/7e5659f4c070b39f1c1a711217fb98548ca60cf4/src/retractor/lib/executorsmAdHoc.cpp), [executorsmPlanReload.cpp](https://github.com/michalwidera/retractordb/blob/7e5659f4c070b39f1c1a711217fb98548ca60cf4/src/retractor/lib/executorsmPlanReload.cpp) | Przedrostki i ograniczenia odmów ad hoc oraz resetu; walidacja przed zmianą działającego planu. |
+| [test_compiler.cpp](https://github.com/michalwidera/retractordb/blob/7e5659f4c070b39f1c1a711217fb98548ca60cf4/test/UnitTest/test_compiler.cpp) | Przypadki odmowy i poprawne warianty kontrolne dla parsera i kompilatora. |
 
-Odnośniki utrwalają rewizję kodu użytą przy opracowaniu rozdziału. Komunikaty o wewnętrznie uszkodzonych tokenach i naruszonych niezmiennikach nie mają pary „błędne/poprawne RQL”: wymagają zgłoszenia defektu. Gdy zapis jest poprawny, ale plan różni się od oczekiwań, użyj [narzędzi debugowania kompilacji](../kompilacja-zapytan/debugowanie-kompilacji.md), a szczegóły kolejności kontroli sprawdź w [Przebiegach kompilacji](../kompilacja-zapytan/przebiegi-kompilacji.md).
+Odnośniki wskazują rewizje kodu, na których sprawdzono katalog. Komunikaty o wewnętrznie uszkodzonych tokenach i naruszonych niezmiennikach nie mają pary „błędne/poprawne RQL”: wymagają zgłoszenia defektu. Gdy zapis jest poprawny, ale plan różni się od oczekiwań, użyj [narzędzi debugowania kompilacji](../kompilacja-zapytan/debugowanie-kompilacji.md), a szczegóły kolejności kontroli sprawdź w [Przebiegach kompilacji](../kompilacja-zapytan/przebiegi-kompilacji.md).

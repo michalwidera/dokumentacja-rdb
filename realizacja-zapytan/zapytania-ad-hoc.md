@@ -70,6 +70,8 @@ Typ prawej strony musi być typem zmiennej. Odmowa nie zmienia wartości ani reg
 
 Plan zbudowany od początku pracy systemu numeruje rekordy od początku logicznego wyliczonego przez kompilator. Zapytanie dołożone po kroku zerowym nie ma takiej przeszłości - jego baza odpowiada **pierwszemu należnemu slotowi, w którym runtime je obsłużył**, a nie slotowi zerowemu planu. Import jest atomowy: skompilowane drzewo i jego instancje strumieni są publikowane pod wspólnym zamkiem, a pętla wykonania przebudowuje siatkę czasu bez cofania się, nawet jeśli nowe zapytanie wnosi nowe tempo.
 
+Nowy interwał może skrócić [horyzont osi czasu](algorytm-przegladu-drzewa-zapytan.md#horyzont-osi-czasu). Przed importem silnik sprawdza wspólną podstawę czasu oraz porównuje nowy horyzont z bieżącą chwilą, z zapasem jednego slotu dotychczasowego najszybszego strumienia. Gdy tak wyznaczona chwila wypada za nowym horyzontem, żądanie zostaje odrzucone i bieżący plan pracuje dalej. Przed zbudowaniem osi sprawdzana jest tylko reprezentowalność podstawy.
+
 Model może przyjmować komendy jeszcze przed krokiem zerowym, np. przy bramce `--xqrywait` (`-x`). Źródło plikowe dołączone w tym oknie należy do początkowego planu epoki: krok zerowy nadaje mu bazę wyliczoną przez kompilator i przygotowuje pierwszy rekord, tak samo jak źródłom z pliku planu. Źródła `DEVICE` nie mają odczytu w kroku zerowym; ich pierwszy rekord jest czytany w należnym slocie. W trakcie samego kroku zerowego wspólny zamek blokuje import do zakończenia inicjalizacji. Przypadek dołączenia źródła przed tym krokiem sprawdza `it_hash_string-adhoc-zero-step`.
 
 > **_NOTE:_** Zachowanie to ma pokrycie w teście `issue227_join_alignment` (przypadek `adhoc-origin`).

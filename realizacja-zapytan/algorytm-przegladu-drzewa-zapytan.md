@@ -45,7 +45,7 @@ Metoda `getAvailableTimeIntervals()` wyodrębnia ze wszystkich zapytań unikalne
 
 ## Minimalna siatka czasowa: TimeLine / CRSMath
 
-`TimeLine` (`src/retractor/lib/CRSMath.cpp`) zarządza racjonalnymi interwałami czasowymi. Konstruktor redukuje zbiór interwałów - usuwa wielokrotności, zachowując tylko koprimalne:
+`TimeLine` (`src/retractor/lib/CRSMath.cpp`) zarządza racjonalnymi interwałami czasowymi. Konstruktor redukuje zbiór interwałów - usuwa wielokrotności, zachowując te, które wyznaczają własne terminy:
 
 ```
 Wejście: {1/2, 1, 4}  →  Wyjście: {1/2}
@@ -55,7 +55,7 @@ Wejście: {1/2, 1/3}  →  Wyjście: {1/2, 1/3}
 (żadne nie jest wielokrotnością drugiego)
 ```
 
-`getNextTimeSlot()` wyznacza kolejny slot jako `min(delta × counter[delta])` po wszystkich deltach. Poniższy diagram ilustruje sloty dla delt `{1/2, 1/3}` i aktywne zapytania w każdym z nich (Rys. 44):
+Z zachowanych interwałów wyznacza wspólny krok jako NWD liczników podzielony przez NWW mianowników. Każdy interwał reprezentuje jako całkowitą liczbę taktów tej podstawy. `getNextTimeSlot()` wybiera najwcześniejszy termin z liczników interwałów i zwraca logiczną chwilę jako ułamek o liczniku i mianowniku typu `int64`. Poniższy diagram ilustruje sloty dla delt `{1/2, 1/3}` i aktywne zapytania w każdym z nich (Rys. 44):
 
 ```mermaid
 %% pdf-width: 100%
@@ -77,7 +77,15 @@ timeline
 
 _Rys. 44. Minimalna siatka czasowa dla delt {1/2, 1/3}_
 
-Sprawdzenie `isThisDeltaAwaitCurrentTimeSlot(inDelta)` zwraca `true`, gdy `ctSlot_ / inDelta` ma mianownik równy 1 (slot jest całkowitą wielokrotnością delty zapytania).
+Sprawdzenie `isThisDeltaAwaitCurrentTimeSlot(inDelta)` używa dokładnego testu podzielności. Zwraca `true`, gdy bieżąca chwila jest całkowitą wielokrotnością interwału zapytania.
+
+### Horyzont osi czasu
+
+Horyzont to ostatnia dopuszczalna chwila logiczna planu. Wynosi najwyżej `INT_MAX × Δ_min`, gdzie `Δ_min` to najkrótszy interwał w całym planie, także w substratach. Dla `1/48000` s daje to około 12 godz. 26 min czasu logicznego. Horyzont może wypaść wcześniej, jeśli dalsze takty wspólnej podstawy czasu, licznik ułamka wyrażającego chwilę albo termin w milisekundach przekroczyłyby zakres `int64`. Jeżeli wspólna podstawa nie mieści się w reprezentacji, wykonanie kończy się błędem osi.
+
+Przed uruchomieniem sprawdź horyzont poleceniem `xretractor -c --horizon plan.rql`. W trakcie pracy `xqry --horizon` podaje pozostały czas, horyzont, bieżącą pozycję osi i strumień o najkrótszym interwale. Przy `--no-clock` jest to nadal czas logiczny danych. Sposób odczytu opisuje [xqry](../zalaczniki/opcje-wywolania/xqry.md#horyzont-planu---horizon).
+
+Gdy kolejny slot wypada za horyzontem, domyślne `timing.horizon = "stop"` kończy proces kodem `1` i zapisuje diagnostykę ze strumieniem oraz granicą. Usługa systemowa przy skutecznym wyczyszczeniu pliku planu wstaje bez aktywnego planu. Przy `timing.horizon = "restart"` silnik uruchamia nową epokę z tekstu planu przyjętego na początku bieżącej epoki. Oś wraca do zera, źródła plikowe są otwierane od początku, zmienne są inicjalizowane ponownie, a dołączone instrukcje ad hoc i stare subskrypcje wygasają jak po resecie. Jeśli oś nie mogła wyznaczyć nawet pierwszego slotu, proces kończy się błędem także w trybie `restart`. [Konfiguracja xretractor](../zalaczniki/opcje-wywolania/xretractor.md#plik-konfiguracyjny-toml).
 
 ***
 

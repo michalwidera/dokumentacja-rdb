@@ -15,3 +15,5 @@ Generator terminów zachowuje interwały 1/3 i 1/2, ponieważ każdy termin stru
 Analizując poniższy wywód może bardziej oczywiste staną się wspomniane w rozdziale komentarze generowane dla programu swirly przedstawiające generowane schematy kulkowe.
 
 Przyczyny komunikatów, reakcje systemu i zalecane działania operatora opisuje rozdział [Błędy wykonania](bledy-wykonania.md). Obejmuje źródła danych, obliczenia, magazyny, reguły, magistralę i IPC oraz narzędzia klienckie.
+
+Horyzont określa, jak długo plan może przetwarzać dane w danej epoce. Limit i sposób jego sprawdzenia opisano w rozdziale o przeglądzie drzewa zapytań. [Horyzont osi czasu](algorytm-przegladu-drzewa-zapytan.md#horyzont-osi-czasu).

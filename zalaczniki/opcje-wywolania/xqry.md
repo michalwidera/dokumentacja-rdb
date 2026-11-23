@@ -23,6 +23,8 @@ Allowed options:
   -d [ --dir ]                   list of queries
   -v [ --vars ]                  list plan variables (VAR) with their current
                                  values
+  -H [ --horizon ]               show the time left to the time horizon of the plan
+                                 and the stream that sets it
   -y [ --yaml ]                  yaml output format for --dir, --detail, --vars
                                  and --bus
   -j [ --jsonl ]                 versioned JSON Lines API output
@@ -52,7 +54,7 @@ xqry --server pomiary --select temperatura
 xqry --server pomiary --kill
 ```
 
-Bez tej opcji klient czyta magistralę bieżącej przestrzeni nazw: domyślną `xrdbbus_v7` albo `xrdbbus_v7_<namespace>` przy ustawionym `RDB_NAMESPACE`. Przy jednej żywej instancji wybiera ją automatycznie. Przy kilku instancjach `--select` i `--detail` trafiają do właściciela podanego strumienia. Polecenia dotyczące całej instancji (`--hello`, `--dir`, `--vars`, `--kill`, `--reset`) są niejednoznaczne i wymagają `--server`. Zbiorcza lista `--bus` opisana niżej nie zmienia tego routingu.
+Bez tej opcji klient czyta magistralę bieżącej przestrzeni nazw: domyślną `xrdbbus_v7` albo `xrdbbus_v7_<namespace>` przy ustawionym `RDB_NAMESPACE`. Przy jednej żywej instancji wybiera ją automatycznie. Przy kilku instancjach `--select` i `--detail` trafiają do właściciela podanego strumienia. Polecenia dotyczące całej instancji (`--hello`, `--dir`, `--vars`, `--horizon`, `--kill`, `--reset`) są niejednoznaczne i wymagają `--server`. Zbiorcza lista `--bus` opisana niżej nie zmienia tego routingu.
 
 Routing ad hoc analizuje źródła z `FROM`, a dla `RULE` strumień z `ON`. Wszystkie muszą należeć do jednego serwera. `DECLARE` nie zawiera adresata, więc przy wielu instancjach również wymaga `--server`. Literówka w nazwie i zapytanie przecinające granicę serwerów są odrzucane przed wysłaniem polecenia.
 
@@ -160,6 +162,12 @@ Plan bez VAR daje sam nagłówek tabeli i separator, a bezczynna instancja `no a
 
 Polecenie tylko czyta; nie ma bezpośredniego przypisania wartości przez `xqry`. Zmiany zleca reguła `DO SET`, także dołączona ad hoc. Przyjęty `--reset` przywraca wartości z deklaracji. Szczegóły opisuje [VAR i DO SET](../../konstrukcja-jezyka-zapytan/polecenie-var.md). Pokrycie: `it_var_xqry-run`.
 
+## Horyzont planu: `--horizon`
+
+`xqry --server pomiary --horizon` (skrót `-H`) odpytuje o [horyzont osi czasu](../../realizacja-zapytan/algorytm-przegladu-drzewa-zapytan.md#horyzont-osi-czasu). Raport pokazuje `remaining` jako czas do granicy w pełnych sekundach, z dniami, godzinami i minutami w razie potrzeby. `horizon` i `time` to granica i bieżąca chwila logiczna w sekundach, a `stream` podaje nazwę i interwał najszybszego strumienia. Przy bramce startowej `--xqrywait`, przed zbudowaniem osi, raport podaje czas `0`. Instancja bez planu zwraca `no active plan` z kodem `0`.
+
+Przy kilku instancjach wybierz `--server`. Raport ma format tekstowy. Połączenie z `--jsonl` kończy się kodem `22`.
+
 ## Odbiór danych
 
 | Opcja | Znaczenie |
@@ -259,7 +267,7 @@ Polecenia modyfikujące, `--bus`, YAML, pozostałe formaty wyjścia, `--null` i 
 
 ## Jedno polecenie naraz
 
-`--select`, `--detail`, `--adhoc`, `--reset`, `--dir`, `--vars`, `--bus` i `--hello` są różnymi poleceniami; podanie kilku naraz kończy się kodem `22`. `--kill` może być świadomie połączone z `--select -m N` albo z `--adhoc`, aby zatrzymać serwer po wykonaniu operacji.
+`--select`, `--detail`, `--adhoc`, `--reset`, `--dir`, `--vars`, `--horizon`, `--bus` i `--hello` są różnymi poleceniami; podanie kilku naraz kończy się kodem `22`. `--kill` może być świadomie połączone z `--select -m N` albo z `--adhoc`, aby zatrzymać serwer po wykonaniu operacji.
 
 ## Czekanie na serwer
 

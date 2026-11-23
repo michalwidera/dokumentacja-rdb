@@ -105,6 +105,8 @@ Rozpoznaje dopasowane przesunięcia argumentów przeplotu. Gdy `i·ΔA=k·ΔB`, 
 
 Przesunięcie przenosi milczenie do początku logicznego, a nie wstawia rekordy prefiksu. Równość fizycznych przesunięć sprawia, że obie strony reguły mają ten sam emitowany ciąg i ten sam początek logiczny. **Ogony równe nie są**: strona sfaktoryzowana czyta treść wprost z przeplotu, więc jest gotowa nie później, a zwykle wcześniej niż strona czytająca składowe po ich własnym przesunięciu. Reguła jest zatem optymalizacją opóźnienia, nie przepisaniem neutralnym - zakres twierdzenia R1 i kontrprzykład: [Formalne podstawy i dowody](../podstawy-matematyczne/formalne-podstawy-i-dowody.md).
 
+Kompilator pomija ten przebieg w całym planie, jeśli zadeklarowano choć jedną zmienną `VAR`. Krótszy ogon przesuwa slot emisji, więc wyrażenie `?VAR` może odczytać inną wartość zatwierdzoną na końcu poprzedniego slotu. Zmienić może się też slot wykonania `DO SET`. Strażnik działa nawet bez `DO SET` w pliku planu, ponieważ taką regułę można dołączyć ad hoc. Przypadki z `VAR` i bez niej obejmuje `it_issue626_r1_var_guard`.
+
 #### deduplicateSubstrats
 
 Optymalizacja: jeśli dwa zapytania korzystają z tej samej operacji pośredniej (np. `core0#core1`), etap wskazuje drugie zapytanie na substrat utworzony przez pierwsze. Unika powielania obliczeń - patrz przykład w [Substraty](substraty.md).
@@ -157,7 +159,9 @@ Na tym etapie kompilator odrzuca napisane przez użytkownika `A[0]`, `A.pole`, `
 
 Oblicza `query::logicalOrigin`, czyli indeks pierwszego rekordu, który **w ogóle istnieje**. Różnica wobec ogona jest jakościowa: ogon mówi „jeszcze nie teraz", origin mówi „ten rekord nie ma definicji". Źródłem początku logicznego jest okno `@(k,L)` stemplowane końcem przedziału - jego wczesne rekordy sięgałyby przed początek źródła - agregat okna rekordowego, który dodaje `W-1`, oraz przesunięcie `>N`, którego rekord `n` niesie rekord `n-N`. Pozostałe operatory origin wyłącznie przenoszą, tym samym odwzorowaniem indeksu, którym czytają dane.
 
-Dla `@` i `>N` postać jest zamknięta; dla `+`, `#`, `-`, `Theta` i `~Theta` przebieg **szuka** najmniejszego indeksu osiągającego próg składowej, połowiąc po niemalejącym odwzorowaniu. Listing planu pokazuje wartość jako `origin=`.
+Dla `@`, okna rekordowego i `>N` postać jest zamknięta; dla `+`, `#`, `-`, `Theta` i `~Theta` przebieg **szuka** najmniejszego indeksu osiągającego próg składowej, połowiąc po niemalejącym odwzorowaniu. Listing planu pokazuje wartość jako `origin=`.
+
+Przeplot korzysta w tym wyszukiwaniu z tego samego dokładnego licznika pozycji co mapa odczytu `Hash`. Dla AGSE, przesunięcia i okna rekordowego wynik powyżej `INT_MAX` daje odmowę planu z nazwą strumienia, początkiem w slotach i limitem.
 
 #### computeStartupLatency
 
@@ -178,7 +182,7 @@ W_{\\#}
 
 Jest to maksimum warunku dostępności po jednym pełnym okresie fazowym. Liczba operacji po wyznaczeniu \\(p/q\\) nie zależy od \\(L\\). Uzasadnienie wzoru znajduje się w [Formalnych podstawach i dowodach](../podstawy-matematyczne/formalne-podstawy-i-dowody.md).
 
-Rachunek obu członów i wynik mają typ `int64`. Dla dodatnich \\(p,q\\) i nieujemnych \\(W_A,W_B\\) z zakresu `int` liczniki mieszczą się w tym typie. Jeśli wynik przekracza `std::numeric_limits<int>::max()`, `computeStartupLatency()` odrzuca plan przed zapisaniem `query::startupLatency`, wskazując strumień, liczbę wymaganych slotów i limit.
+Oba człony są liczone w `__int128` i zwracane jako `int64`, z nasyceniem do `INT64_MAX`. Wspólna kontrola wszystkich gałęzi `computeStartupLatency()` odrzuca ogon przekraczający `INT_MAX` przed zapisem do `query::startupLatency`. Komunikat wskazuje strumień, obliczony ogon i limit.
 
 Regresje `ut_soperations` porównują wzór z niezależnym przeglądem warunku dostępności w `__int128`. Obejmują względnie pierwsze \\(p,q\le30\\), trzy skale interwałów i ogony od 0 do 5, a także duże okresy fazowe. Test `xSOperations.hash_startup_latency_handles_the_int_range_edge` sprawdza krańce zakresu argumentów i wynik spoza `int`. Powiązanie z tablicami Lean sprawdza `ut_proofOracle`, a wzór operatorowy w złożeniach - `ut_h10aGate`.
 
@@ -187,6 +191,8 @@ Regresje `ut_soperations` porównują wzór z niezależnym przeglądem warunku d
 Oblicza wymagane pojemności buforów dla każdego strumienia na podstawie odległości między czołem producenta a indeksem czytanym przez konsumenta. Dla przesunięcia `>N` odległość wsteczna wynosi `W_out-W_src+N`, więc podstawowa pojemność to `W_out-W_src+N+1`. Jeśli źródłem jest deklaracja, dochodzą dwa rekordy wyprzedzenia: rekord uzbrojony przy otwarciu storage i zerowy prefetch. Wynik jest ograniczany od dołu do jednego rekordu. Pojemność historii jest wymaganiem wykonawczym, a nie prefiksem wyniku.
 
 Agregat okna rekordowego wymaga zachowania co najmniej W kolejnych rekordów wskazanego źródła. Pojemność uwzględnia także jego początek logiczny, ogon i różnicę interwałów tak samo jak pozostałe odczyty historii; nie jest dobierana wyłącznie jako lokalne `W`.
+
+Przeliczenia interwałów dla `#`, `&`, `%`, `+` i `-` używają dokładnej arytmetyki całkowitej z zaokrągleniem w dół lub w górę zależnie od wzoru. Pojemność powyżej `INT_MAX` powoduje odmowę. Komunikat wskazuje źródło, konsumenta i potrzebną liczbę rekordów, zanim kompilator sprawdzi budżet pamięci.
 
 #### validateConstraints
 

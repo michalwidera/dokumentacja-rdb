@@ -152,6 +152,7 @@ Available options:
   -p [ --transparent ]   make dot background transparent
   -w [ --diagram ] arg   create diagram output
   -z [ --shmbudget ]     show shared memory budget of the compiled plan
+  -H [ --horizon ]       show the time horizon of the compiled plan
   -g [ --config ] arg    config file (TOML); overrides search
 ```
 
@@ -176,6 +177,7 @@ W tym trybie dostępne są opcje tworzenia diagramów i zrzutów diagnostycznych
 | `transparent` | Generuje wykres z przezroczystym tłem. |
 | `diagram` | Generuje diagramy kulkowe. Argument `typ[:ilość_cykli]`: `0` wyłącza siatkę czasu, `1` ją włącza; dodatnia całkowita liczba cykli domyślnie wynosi `1`. Cały argument musi być poprawną liczbą lub parą liczb; błędny typ, pusta część po dwukropku i niedodatnia liczba cykli dają błąd argumentu. Pusty plan i liczba cykli powodująca przepełnienie siatki również są odrzucane. |
 | `shmbudget` | Raportuje stałą rezerwację IPC, pojemność i wolne miejsce systemu plików `shm_open` (zwykle `/dev/shm`) oraz koszt jednej kolejki klienta dla każdej delty planu. Pozwala oszacować liczbę równoczesnych subskrypcji przed uruchomieniem serwera. |
+| `horizon` | `-H` dopisuje na stdout horyzont w sekundach, czas w formacie czytelnym dla człowieka oraz nazwę i interwał najszybszego strumienia. Działa także z `-r`, wtedy bez wydruku planu. Połączenia z `-d`, `-m` i `-w` są odrzucane. Brak reprezentowalnej wspólnej podstawy czasu daje błąd. |
 | `config` | Wskazuje jawny plik TOML także w trybie `-c`; ustawienia retencji i budżetu historii obowiązują podczas kompilacji. |
 
 ---
@@ -198,6 +200,7 @@ Brak wykrytych plików jest **stanem poprawnym** - program startuje z wartościa
 | `ipc.queue_buffer_seconds` | `10` | Głębokość kolejki IPC wyrażona w sekundach strumienia. Pojemność to `sekundy / interwał` zaokrąglone w górę do liczby całkowitej, co najmniej `ipc.min_queue_elements`. |
 | `ipc.min_queue_elements` | `100` | Dolna granica pojemności kolejki, niezależna od interwału strumienia. |
 | `ipc.client_response_max_fails` | `300` | Mnożnik budżetu czasu dla odpowiedzi `xqry`. Termin jest wyznaczany zegarem monotonicznym jako ta wartość razy interwał odpytywania (10 ms) i obejmuje zarówno oczekiwanie na miejsce w kolejce poleceń, jak i na odpowiedź. |
+| `timing.horizon` | `"stop"` | Po osiągnięciu horyzontu `"stop"` kończy proces błędem, a `"restart"` rozpoczyna nową epokę planu. Inne wartości przywracają `"stop"` z ostrzeżeniem. Zobacz [Horyzont osi czasu](../../realizacja-zapytan/algorytm-przegladu-drzewa-zapytan.md#horyzont-osi-czasu). |
 | `timing.server_startup_wait_s` | `30` | Maksymalny czas oczekiwania `xqry --wait-server` na gotowość serwera. |
 | `timing.server_startup_poll_ms` | `100` | Interwał odpytywania podczas oczekiwania na start serwera. |
 | `timing.query_no_data_timeout_ms` | `10000` | Czas braku danych, po którym klient `xqry` uznaje serwer za martwy. |

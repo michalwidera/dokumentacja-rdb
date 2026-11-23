@@ -101,17 +101,13 @@ Jeśli `c = a # b`, operator `&` wyznacza interwał składowej `a` na podstawie 
 
 Warunek dziedziny wynika z dodatniości interwałów: przeplot ma większą częstość niż każda ze składowych. Dla operatora `%` role `a` i `b` zamieniają się.
 
-Implementacja używa ogólnie wzoru z wartością bezwzględną:
-
-\\[\Delta_a = \frac{\Delta_c \cdot \Delta_b}{\left|\Delta_c - \Delta_b\right|}\\]
-
-Kompilator odrzuca równe interwały oraz wynik szybszy od źródła, czyli `Delta_a < Delta_c`. Może przyjąć również argument spoza dziedziny odwracania przeplotu. Na przykład dla `Delta_c = 3/2` i `Delta_b = 1` wyznacza `Delta_a = 3`, ale przeplot interwałów `3` i `1` ma interwał `3/4`, a nie `3/2`. Wartość bezwzględna nie czyni więc tego wzoru odwrotnością `#` poza podaną dziedziną.
+Kompilator używa tego wzoru w podanej dziedzinie. Dla `Delta_c = 3/2` i argumentu `1` odmawia rozplotu, ponieważ składowa miałaby krótszy interwał od samego przeplotu.
 
 ## Walidacja interwałów
 
-Interwał źródła `DECLARE` musi być dodatni. Kompilator sprawdza to także dla planu zbudowanego bez parsera. Argumenty interwałowe `&`, `%` i `-` są sprawdzane podczas kompilacji; dla rozplotu `&` i `%` argument równy interwałowi źródła jest dodatkowo odrzucany przed dzieleniem przez zero w powyższym wzorze. Dotyczy to także interwału źródła wyliczonego z innego wyrażenia. W Pythonie taka odmowa jest `CompileError`, po którym można poprawić plan i ponowić kompilację.
+Interwał źródła `DECLARE` musi być dodatni. Kompilator sprawdza to także dla planu zbudowanego bez parsera. Argumenty interwałowe `&`, `%` i `-` są sprawdzane podczas kompilacji; dla rozplotu `&` i `%` argument musi być ściśle większy od interwału źródła. Dotyczy to także interwału źródła wyliczonego z innego wyrażenia. W Pythonie taka odmowa jest `CompileError`, po którym można poprawić plan i ponowić kompilację.
 
-Rachunek operatorów używa szerszych liczb całkowitych i sprawdza, czy wynik mieści się w reprezentacji interwału. Wynik spoza zakresu jest odmową planu. Wewnętrzne zero oznaczające jeszcze nierozwiązany węzeł oraz zerowy interwał dyrektywy nie oznaczają dopuszczenia źródła z zerowym krokiem. Po zakończonej kompilacji interwały strumieni są dodatnie; runtime korzysta z tego niezmiennika zamiast ponawiać te same kontrole w każdym rekordzie. Regresje `ut_compiler` obejmują niedodatnie interwały, rozplot równych interwałów i ponowną kompilację poprawnego planu z dyrektywami.
+Rachunek operatorów używa szerszych liczb całkowitych i sprawdza, czy wynik mieści się w reprezentacji interwału. Wynik spoza zakresu jest odmową planu. Wewnętrzne zero oznaczające jeszcze nierozwiązany węzeł oraz zerowy interwał dyrektywy nie oznaczają dopuszczenia źródła z zerowym krokiem. Po zakończonej kompilacji interwały strumieni są dodatnie; runtime korzysta z tego niezmiennika zamiast ponawiać te same kontrole w każdym rekordzie. Regresje `ut_compiler` obejmują niedodatnie interwały, rozplot z argumentem równym lub krótszym od interwału źródła i ponowną kompilację poprawnego planu z dyrektywami.
 
 ## Dlaczego iteracja?
 

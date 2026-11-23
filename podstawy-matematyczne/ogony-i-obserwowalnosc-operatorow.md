@@ -11,6 +11,8 @@ Wykonanie przyczynowe rozszerza strumień \\(S=(s_n,\Delta_S)\\) o **dwie** wiel
 
 Indeks logiczny jest walutą wszystkich odwzorowań między strumieniami. Strumień o niezerowym \\(O_S\\) nie ma rekordów wcześniejszych, więc jego rekord fizyczny 0 nosi indeks logiczny \\(O_S\\); przeliczenie na offset w buforze wykonuje wyłącznie `dataModel::fetchForward()`.
 
+Mapy odczytu przeplotu, rozplotów, różnicy i sumy liczą indeksy bez zaokrągleń zmiennoprzecinkowych, używając pośrednich wartości `__int128`. Indeks źródłowy pozostaje szeroki w warstwie odczytu. Jeżeli sięga poza rekordy dostępne w epoce i historii strumienia, silnik traktuje taki rekord jako niedostępny.
+
 ## Audyt operatorów
 
 W tabeli „własny ogon” oznacza opóźnienie wymagane przez operator ponad dostępność producentów. Ogony producentów są wcześniej przeliczane na sloty wyniku.
@@ -69,7 +71,7 @@ W_{\\#}
 
 Pierwszy człon jest największym wymaganiem w fazach wybierających A, drugi - w fazach wybierających B. Uwzględniają jednocześnie ogon składowej i jej fazę. Dla \\(W_A=W_B=0\\) otrzymujemy \\(\lceil(L-1)/p\rceil\\).
 
-`HashStartupLatency()` w `SOperations.hpp` liczy tę postać dla każdego okresu. Równość postaci zamkniętej z maksimum opisuje `exactInterleaveTail_closed`, a minimalność tego maksimum - `exactInterleaveTail_exact` w Lean. Wyprowadzenie i granice powiązania z implementacją przedstawiają [Formalne podstawy i dowody](formalne-podstawy-i-dowody.md#związek-dowodów-z-implementacją). Wynik obliczeń w `int64` przekraczający zakres `int` powoduje odmowę kompilacji planu, opisaną w [przebiegu `computeStartupLatency`](../kompilacja-zapytan/przebiegi-kompilacji.md#computestartuplatency).
+`HashStartupLatency()` w `SOperations.hpp` liczy tę postać dla każdego okresu. Równość postaci zamkniętej z maksimum opisuje `exactInterleaveTail_closed`, a minimalność tego maksimum - `exactInterleaveTail_exact` w Lean. Wyprowadzenie i granice powiązania z implementacją przedstawiają [Formalne podstawy i dowody](formalne-podstawy-i-dowody.md#związek-dowodów-z-implementacją). Obliczenia używają `__int128`, a wynik jest ograniczany do `INT64_MAX`. Ogon przekraczający zakres `int` powoduje odmowę kompilacji planu, opisaną w [przebiegu `computeStartupLatency`](../kompilacja-zapytan/przebiegi-kompilacji.md#computestartuplatency).
 
 ## Przesunięcie \\(\tau_N\\)
 

@@ -31,6 +31,8 @@ $ xtrdb -n < script.xtrdb
 
 Opcja `-s/--storagemap` uruchamia tylko raport struktury pliku danych i kończy działanie programu (bez wejścia do REPL).
 
+Nieznana opcja lub błąd parsowania argumentu daje komunikat na stderr i kod odpowiadający `EINTR` (`4` na Linuksie).
+
 Po uruchomieniu narzędzie wypisuje prompt `.` i czeka na polecenie. Każde polecenie kończy się naciśnięciem Enter.
 
 ---
