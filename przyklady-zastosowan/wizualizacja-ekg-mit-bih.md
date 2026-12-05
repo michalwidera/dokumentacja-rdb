@@ -212,8 +212,8 @@ Plik `rec205-detect.rql` implementuje kompletny pięcioetapowy potok dla dwóch 
 SUBSTRAT 'memory'
 
 DECLARE MLII INTEGER, V1 INTEGER STREAM ecg, 1/360 BINFILE 'rec205'
-DECLARE bp_coef INTEGER[25] STREAM bpf, 1 TEXTFILE 'bp_coef.txt'
-DECLARE d_coef INTEGER[5]   STREAM df,  1 TEXTFILE 'd_coef.txt'
+DECLARE bp_coef INTEGER[25] STREAM bpf, 1 TEXTFILE 'bp_coef.txt' LOOP
+DECLARE d_coef INTEGER[5]   STREAM df,  1 TEXTFILE 'd_coef.txt' LOOP
 
 # Wyodrębnienie kanałów
 SELECT ecg.MLII            STREAM mlii    FROM ecg VOLATILE
@@ -246,6 +246,8 @@ STREAM detect_out FROM mlii+v1+mwi+mwi_thr VOLATILE
 Operator `@(1,25)` tworzy ruchome okno 25 próbek bezpośrednio w `FROM`. Indeks `mlii[_]` rozwija się zgodnie z 25 slotami, które to okno wnosi do rekordu wejściowego, a `SUMC` sumuje iloczyny z `bpf[_]`. W ten sposób splot dyskretny nie wymaga osobnego zapytania `mlii_win`. Ten sam zapis tworzy pięcioelementowy splot różniczkujący - patrz rozdział [Przetwarzanie symbolu \_](../kompilacja-zapytan/przetwarzanie-symbolu-_.md).
 
 Kompilator wydziela okna i reduktory z rozbudowanej klauzuli `FROM` jako własne substraty. `VOLATILE` dotyczy strumienia nazwanego w danym `SELECT`, nie tych automatycznych węzłów. Dyrektywa `SUBSTRAT 'memory'` utrzymuje cały potok pośredni w pamięci; bez niej wygenerowane okna korzystałyby z domyślnego składowania dyskowego.
+
+Pliki współczynników mają po jednym rekordzie. `LOOP` czyta je od nowa także przy `xretractor -u`, więc przebieg kończy się na końcu nagrania, a nie po pierwszym okresie strumieni `bpf` i `df` - patrz [Opcje odczytu](../konstrukcja-jezyka-zapytan/polecenie-declare-opcje-odczytu.md#loop).
 
 Dzielenie `bp_acc[0]/1000` w kroku 1 kompensuje skalę całkowitoliczbową współczynników filtru pasmowoprzepustowego. Drugie `/1000`, po potęgowaniu w kroku 3, ogranicza wzrost wartości; bez niego `d_out[0]^2` mógłby przekroczyć zakres `int32` (2 147 483 647) dla typowych amplitud EKG.
 

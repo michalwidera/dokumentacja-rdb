@@ -11,6 +11,7 @@ BINFILE | TEXTFILE | DEVICE źródło
 [TIMEOUT czas]
 [DISPOSABLE]
 [ONESHOT]
+[LOOP]
 [HOLD]
 ```
 
@@ -18,7 +19,7 @@ BINFILE | TEXTFILE | DEVICE źródło
 
 _Rys. 3. Diagram składni polecenia DECLARE_
 
-Diagram składni (railroad) przedstawiony na Rys. 3 został wygenerowany na podstawie reguły `declare_statement` z gramatyki ANTLR4 systemu (`RQL.g4`). Diagram czyta się, podążając liniami od lewej do prawej: zaokrąglone zielone pola to słowa kluczowe i symbole wpisywane dosłownie, prostokąty to wartości podawane przez użytkownika. Pętla powracająca przez przecinek oznacza, że deklaracji pól może być wiele; rozgałęzienie przy szybkości pokazuje, że można ją zapisać ułamkiem (licznik/mianownik) lub pojedynczą liczbą; rozgałęzienie przed źródłem to wybór rodzaju źródła (`BINFILE`, `TEXTFILE`, `DEVICE` albo przestarzałe `FILE`); tor omijający TIMEOUT oznacza, że termin odczytu jest opcjonalny, a jego wartość - jak szybkość - zapisuje się ułamkiem albo liczbą; tory omijające DISPOSABLE, ONESHOT i HOLD oznaczają, że każda z tych dyrektyw jest opcjonalna.
+Diagram składni (railroad) przedstawiony na Rys. 3 został wygenerowany na podstawie reguły `declare_statement` z gramatyki ANTLR4 systemu (`RQL.g4`). Diagram czyta się, podążając liniami od lewej do prawej: zaokrąglone zielone pola to słowa kluczowe i symbole wpisywane dosłownie, prostokąty to wartości podawane przez użytkownika. Pętla powracająca przez przecinek oznacza, że deklaracji pól może być wiele; rozgałęzienie przy szybkości pokazuje, że można ją zapisać ułamkiem (licznik/mianownik) lub pojedynczą liczbą; rozgałęzienie przed źródłem to wybór rodzaju źródła (`BINFILE`, `TEXTFILE`, `DEVICE` albo przestarzałe `FILE`); tor omijający TIMEOUT oznacza, że termin odczytu jest opcjonalny, a jego wartość - jak szybkość - zapisuje się ułamkiem albo liczbą; tory omijające DISPOSABLE, ONESHOT, LOOP i HOLD oznaczają, że każda z tych dyrektyw jest opcjonalna. Diagram pokazuje słowa w pełnej postaci; skróty `BFILE`, `TFILE` i `INT` opisują punkty [Rodzaje źródeł](#rodzaje-źródeł) i [Typy pól](#typy-pól).
 
 ## Rodzaje źródeł
 
@@ -38,9 +39,16 @@ DECLARE sample BYTE STREAM sensor, 0.02 DEVICE '/dev/urandom'
 
 Rozszerzenie niczego nie wybiera: `BINFILE 'bajty.txt'` czyta surowe bajty, a `TEXTFILE 'wartosci.dat'` parsuje tekst.
 
+`BFILE` jest skrótem `BINFILE`, a `TFILE` - skrótem `TEXTFILE`; oba można pisać także małymi literami (`bfile`, `tfile`). Skrót jest tym samym tokenem co pełne słowo, więc plan, deskryptor (`TYPE BINFILE` albo `TYPE TEXTSOURCE`) i działanie źródła są identyczne. Skróty skracają wiersze `DECLARE`:
+
+```rql
+DECLARE MLII INT, V1 INT STREAM ecg, 1/360 BFILE 'rec205'
+DECLARE bp_coef INT[25] STREAM bpf, 1 TFILE 'bp_coef.txt' LOOP
+```
+
 `DEVICE` jest źródłem żywym, dlatego nie przyjmuje `DISPOSABLE` ani `HOLD` - te dyrektywy dotyczą plików odtwarzanych (`BINFILE`, `TEXTFILE`), patrz [Opcje odczytu](polecenie-declare-opcje-odczytu.md). Przyjmuje natomiast `ONESHOT` oraz własną klauzulę `TIMEOUT`, opisane w punkcie [Odczyt źródła DEVICE i TIMEOUT](#odczyt-źródła-device-i-timeout). Otwarcie FIFO zadeklarowanego jako `DEVICE` nie czeka na pisarza - plan startuje, a pisarz może podłączyć się później.
 
-Słowa `BINFILE`, `TEXTFILE`, `DEVICE` i `TIMEOUT` są zastrzeżone - żaden strumień ani pole nie może się tak nazywać (również pisane małymi literami).
+Słowa `BINFILE`, `TEXTFILE`, `BFILE`, `TFILE`, `DEVICE` i `TIMEOUT` są zastrzeżone - żaden strumień ani pole nie może się tak nazywać (również pisane małymi literami).
 
 ### Kontrola rodzaju pliku
 
@@ -104,11 +112,13 @@ Każde pole ma nazwę i typ. Dostępne typy:
 | Typ       | Rozmiar | Opis                               |
 | --------- | ------- | ---------------------------------- |
 | `BYTE`    | 1 B     | liczba całkowita bez znaku 8-bit   |
-| `INTEGER` | 4 B     | liczba całkowita ze znakiem 32-bit |
+| `INTEGER` | 4 B     | liczba całkowita ze znakiem 32-bit; skrót `INT` |
 | `UINT`    | 4 B     | liczba całkowita bez znaku 32-bit  |
 | `FLOAT`   | 4 B     | liczba zmiennoprzecinkowa 32-bit   |
 | `DOUBLE`  | 8 B     | liczba zmiennoprzecinkowa 64-bit   |
 | `STRING`  | N B     | ciąg bajtów o stałej długości N    |
+
+`INT` jest skrótem `INTEGER` wyłącznie w zapisie wielkimi literami. `int` i `Int` pozostają nazwą funkcji - skrótem `to_integer` (patrz [Wyrażenia pól i funkcje skalarne](polecenie-select/wyrazenia-pol-i-funkcje-skalarne.md)) - więc `DECLARE a int ...` jest błędem składni, a `INT(a)` w wyrażeniu nie jest wywołaniem funkcji, tylko nazwą typu w niewłaściwym miejscu. Skrót działa wszędzie tam, gdzie `INTEGER`: w polu `DECLARE`, w tablicy (`INT[25]`) i w jawnym typie `LET` i `VAR` (`LET K : INT = 5`).
 
 ### Tablice pól (`typ[N]`)
 

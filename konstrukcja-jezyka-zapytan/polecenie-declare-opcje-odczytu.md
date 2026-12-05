@@ -1,15 +1,16 @@
 # Opcje odczytu w DECLARE
 
-Polecenie `DECLARE` przyjmuje trzy opcjonalne dyrektywy wpływające na sposób odczytu i cykl życia zadeklarowanego źródła plikowego:
+Polecenie `DECLARE` przyjmuje cztery opcjonalne dyrektywy wpływające na sposób odczytu i cykl życia zadeklarowanego źródła plikowego:
 
 ```rql
 DECLARE pole typ STREAM nazwa, szybkość BINFILE | TEXTFILE źródło
     [DISPOSABLE]
     [ONESHOT]
+    [LOOP]
     [HOLD]
 ```
 
-Dyrektywy są niezależne i można je łączyć w dowolny sposób. Dotyczą plików odtwarzanych (`BINFILE`, `TEXTFILE`). Źródło żywe `DEVICE` przyjmuje z nich tylko `ONESHOT`, w znaczeniu opisanym niżej - patrz [macierz](#macierz-opcji-i-rodzajów-źródeł) na końcu rozdziału. Termin odczytu `DEVICE` ustala osobna klauzula `TIMEOUT`, opisana w rozdziale [Polecenie DECLARE](polecenie-declare.md#odczyt-źródła-device-i-timeout).
+Dyrektywy są niezależne i można je łączyć w dowolny sposób, z jednym wyjątkiem: `LOOP` i `ONESHOT` wykluczają się. Dotyczą plików odtwarzanych (`BINFILE`, `TEXTFILE`). Źródło żywe `DEVICE` przyjmuje z nich tylko `ONESHOT`, w znaczeniu opisanym niżej - patrz [macierz](#macierz-opcji-i-rodzajów-źródeł) na końcu rozdziału. Termin odczytu `DEVICE` ustala osobna klauzula `TIMEOUT`, opisana w rozdziale [Polecenie DECLARE](polecenie-declare.md#odczyt-źródła-device-i-timeout).
 
 ## ONESHOT
 
@@ -31,9 +32,24 @@ Przy źródle `DEVICE` nie ma pliku do przewinięcia, więc `ONESHOT` zmienia wy
 DECLARE probka INTEGER STREAM nagranie, 1/100 DEVICE '/tmp/nagranie.fifo' ONESHOT
 ```
 
-Opcja `--until-eof` (`-u`) programu `xretractor` czyta wszystkie źródła tak, jakby każda deklaracja niosła `ONESHOT`, i zatrzymuje przetwarzanie po wyczerpaniu pierwszego z nich. Przy źródle `DEVICE` wyczerpanie jest sprawdzane przed slotem, który dostałby rekord `NULL` zza końca danych, więc taki rekord nie trafia do żadnego strumienia.
+Opcja `--until-eof` (`-u`) programu `xretractor` czyta wszystkie źródła poza deklaracjami z [`LOOP`](#loop) tak, jakby każda deklaracja niosła `ONESHOT`, i zatrzymuje przetwarzanie po wyczerpaniu pierwszego z nich. Przy źródle `DEVICE` wyczerpanie jest sprawdzane przed slotem, który dostałby rekord `NULL` zza końca danych, więc taki rekord nie trafia do żadnego strumienia.
 
 Źródło musi przejść [kontrolę dostępności](polecenie-declare.md#kontrola-rodzaju-pliku) przed wykonaniem. Brak pliku lub nieudane otwarcie kończy przebieg błędem środowiska K4 i kodem `EIO`, także z `--until-eof`. Poprawnie otwarte FIFO bez pisarza podlega opisanej wyżej regule oczekiwania na pierwsze dane.
+
+## LOOP
+
+`LOOP` wymusza czytanie pliku w pętli także wtedy, gdy przebieg działa w trybie `--until-eof` (`-u`). Bez `-u` nie zmienia niczego, bo plik i tak wraca na początek po końcu danych. Z `-u` deklaracja z `LOOP` nie dostaje `ONESHOT`, nigdy nie jest liczona jako wyczerpana i nie kończy przebiegu - koniec wyznacza pierwsze wyczerpane źródło bez `LOOP`.
+
+```rql
+DECLARE MLII INT, V1 INT STREAM ecg, 1/360 BFILE 'rec205'
+DECLARE bp_coef INT[25] STREAM bpf, 1 TFILE 'bp_coef.txt' LOOP
+```
+
+Zastosowanie: stałe zapisane w pliku, np. jednorekordowe współczynniki filtru. Bez `LOOP` przebieg `xretractor -u` takiego planu kończy się po pierwszym okresie strumienia współczynników (tu po 1 s), a nie na końcu sygnału. Z `LOOP` współczynniki są odczytywane od nowa, a przebieg kończy się po wyczerpaniu nagrania `rec205`. Gdy wszystkie deklaracje planu mają `LOOP`, `-u` nie ma czego wyczerpać i przebieg trwa do limitu `-m`.
+
+Ta sama reguła obowiązuje w deklaracji dodanej zapytaniem Ad Hoc do serwisu uruchomionego z `--until-eof` oraz w silniku osadzonym w Pythonie, gdy plan skompilowano z `until_eof=True` (wartość domyślna `compile()`, patrz [API Python i Jupyter](../zalaczniki/python-jupyter-api.md)).
+
+`LOOP` razem z `ONESHOT` jest błędem kompilacji (`DECLARE s: LOOP and ONESHOT exclude each other`). `DEVICE` nie przyjmuje `LOOP`, bo źródła żywego nie da się przewinąć (`DECLARE s: DEVICE does not take LOOP; a live source never rewinds`). Regułę zakończenia sprawdza test `untileof_stop`.
 
 ## DISPOSABLE
 
@@ -61,6 +77,7 @@ Zastosowanie: zachowanie początku nagrania do chwili pierwszego zapotrzebowania
 | ------------ | :-----------: | :-------------------------: | :---------------------: |
 | _(domyślnie)_| tak           | nie                         | nie                     |
 | `ONESHOT`    | nie           | nie                         | nie                     |
+| `LOOP`       | tak, także z `-u` | nie                     | nie                     |
 | `DISPOSABLE` | tak           | tak                         | nie                     |
 | `HOLD`       | tak           | nie                         | tak                     |
 
@@ -69,9 +86,10 @@ Zastosowanie: zachowanie początku nagrania do chwili pierwszego zapotrzebowania
 | Opcja        | `BINFILE` | `TEXTFILE` | `DEVICE` |
 | ------------ | :-------: | :--------: | :------: |
 | `ONESHOT`    | tak       | tak        | tak      |
+| `LOOP`       | tak       | tak        | nie      |
 | `DISPOSABLE` | tak       | tak        | nie      |
 | `HOLD`       | tak       | tak        | nie      |
 
-`DEVICE` z `DISPOSABLE` albo `HOLD` jest błędem kompilacji z nazwą strumienia i opcji, np. `DECLARE s: DEVICE does not take HOLD`. Powody: wstrzymanie odczytu nie zatrzymuje producenta, tylko gromadzi zaległość, a `DISPOSABLE` usuwałby ścieżkę urządzenia albo FIFO, której cykl życia nie należy do czytnika. `ONESHOT` przy `DEVICE` nie przewija pliku, tylko wyznacza koniec danych - patrz [ONESHOT](#oneshot).
+`DEVICE` z `DISPOSABLE` albo `HOLD` jest błędem kompilacji z nazwą strumienia i opcji, np. `DECLARE s: DEVICE does not take HOLD`; `LOOP` ma własny komunikat, podany w punkcie [LOOP](#loop). Powody: wstrzymanie odczytu nie zatrzymuje producenta, tylko gromadzi zaległość, a `DISPOSABLE` usuwałby ścieżkę urządzenia albo FIFO, której cykl życia nie należy do czytnika. `ONESHOT` przy `DEVICE` nie przewija pliku, tylko wyznacza koniec danych - patrz [ONESHOT](#oneshot).
 
 Przestarzała forma `FILE` rozstrzygnięta jako `DEVICE` (ścieżka `/dev/...`) zachowuje się tak samo: odrzuca `DISPOSABLE` i `HOLD`, a `ONESHOT` przyjmuje - patrz [Forma przestarzała FILE](polecenie-declare.md#forma-przestarzała-file).

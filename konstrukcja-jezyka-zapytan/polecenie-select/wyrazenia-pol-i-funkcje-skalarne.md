@@ -76,7 +76,7 @@ Jedyną listą nazw i arności wspólną dla kompilatora i ewaluatora jest tabel
 | ----- | ------- |
 | Matematyczne | `Sqrt`, `Ceil`, `Floor`, `Abs`, `round`, `trunc`, `sin`, `cos`, `exp`, `tan`, `log`, `log2` |
 | Obsługa wartości | `isnull`, `null2zero`, `IsZero`, `IsNonZero`, `Length` |
-| Konwersje | `to_integer`, `to_float`, `to_double`, `to_string` |
+| Konwersje | `to_integer`, `to_float`, `to_double`, `to_string`; skróty `int`, `float`, `real`, `str` |
 
 Wszystkie funkcje przyjmują jeden argument wyrażeniowy. Jedynym wyjątkiem jest opcjonalna szerokość pola wynikowego w `to_string(wyrażenie : szerokość)`.
 
@@ -93,6 +93,8 @@ Wszystkie funkcje przyjmują jeden argument wyrażeniowy. Jedynym wyjątkiem jes
 `Length(x)` działa wyłącznie na napisie. Liczy długość rzeczywistej wartości do pierwszego bajtu zerowego, a nie zadeklarowaną szerokość `STRING[N]`. Dla pola `STRING[8]` zawierającego `alpha` wynikiem jest 5. Argument liczbowy jest błędem wykonania.
 
 ### Konwersje
+
+Każda konwersja ma skrót: `int` = `to_integer`, `float` = `to_float`, `real` = `to_double`, `str` = `to_string` (np. `str(a[0]:8)`). Skrót istnieje tylko w parserze - plan i jego zrzuty używają pełnej nazwy. Wielkość liter skrótu, jak nazwy funkcji, nie ma znaczenia, z wyjątkiem zapisów zajętych przez nazwy typów: `INT`, `FLOAT` i `Float` są typami, więc `INT(a[0])` i `Float(a[0])` są błędem składni, a `int(a[0])`, `Int(a[0])` i `float(a[0])` - wywołaniami. Typ `INT` opisuje punkt [Typy pól](../polecenie-declare.md#typy-pól).
 
 `to_integer`, `to_float` i `to_double` konwertują wartość liczbową albo tekstową do wskazanego typu. `NULL` przechodzi bez zmiany. `to_integer` obcina część ułamkową w stronę zera, nie podłoguje: `to_integer(-8/3)` daje `-2`. Wartość zmiennoprzecinkowa, której `INTEGER` nie pomieści - także `NaN` i nieskończoność - daje `NULL`, tak samo jak przepełnienie arytmetyki. Ta sama reguła obejmuje funkcje matematyczne nad polem całkowitym, których wynik wraca do typu argumentu: `Sqrt(-4)` i `log(0)` nad polem `INTEGER` dają `NULL`. Zakres jest sprawdzany po obcięciu części ułamkowej: dla argumentu typu `DOUBLE` wartość `2147483647.5` daje `2147483647`, natomiast `2147483648.0` daje `NULL`. Reguła nie kończy się na typach całkowitych: `NaN` i nieskończoność nie mają przybliżenia wymiernego, więc wartość zmiennoprzecinkowa zapisywana do pola `RATIONAL` daje `NULL` tak samo jak w `INTEGER`, a nie zero.
 

@@ -71,7 +71,7 @@ Osiem rekordów daje osiem slotów i czas logiczny 4 przy interwale 1/2. `Record
 | `rows(stream, first=None, count=None)` | Iterator kopii rekordów; domyślnie od najstarszego zachowanego |
 | `close()`, `with Engine() as engine` | Zamyka plan i zwalnia jego zasoby; zwykłe zamknięcie jest idempotentne |
 
-Domyślne `until_eof=True` zatrzymuje plan po slocie, w którym pierwsze deklarowane źródło się wyczerpało. `until_eof=False` pozwala źródłom zawijać się po EOF. Plan bez kończącego się wejścia wymaga budżetu, np. `run(slots=8)`, albo przerwania. Nie utożsamiaj slotu z liczbą rekordów każdego strumienia: plan może mieć różne interwały i opóźnione początki.
+Domyślne `until_eof=True` zatrzymuje plan po slocie, w którym pierwsze deklarowane źródło się wyczerpało. `until_eof=False` pozwala źródłom zawijać się po EOF. Deklaracja z [`LOOP`](../konstrukcja-jezyka-zapytan/polecenie-declare-opcje-odczytu.md#loop) zawija się także przy `until_eof=True` i nie kończy planu. Plan bez kończącego się wejścia wymaga budżetu, np. `run(slots=8)`, albo przerwania. Nie utożsamiaj slotu z liczbą rekordów każdego strumienia: plan może mieć różne interwały i opóźnione początki.
 
 Nieudana rekompilacja również zamyka poprzedni plan; odmowa nie przywraca go. Po K2/K3 można poprawić żądanie i kompilować ponownie. Awaria podczas slotu ustawia `failed`; kolejne `step()` powtarza klasę awarii do rekompilacji. Dotychczasowe wyniki mogą pozostać czytelne po K4. K1 dodatkowo skazuje moduł do restartu interpretera.
 

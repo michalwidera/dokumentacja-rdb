@@ -56,10 +56,13 @@
 <path d="M697.5 284h0.0" /><path d="M817.0 284h0.0" /><path d="M697.5 284a10 10 0 0 0 10 -10v0a10 10 0 0 1 10 -10" /><g>
 <path d="M717.5 264h79.5" /></g><path d="M797.0 264a10 10 0 0 1 10 10v0a10 10 0 0 0 10 10" /><path d="M697.5 284h20" /><g class="terminal ">
 <path d="M717.5 284h0.0" /><path d="M797.0 284h0.0" /><rect height="22" rx="10" ry="10" width="79.5" x="717.5" y="273"></rect><text x="757.25" y="288">ONESHOT</text></g><path d="M797.0 284h20" /></g></g><path d="M827.0 284a10 10 0 0 1 10 10v59a10 10 0 0 1 -10 10h-767.0a10 10 0 0 0 -10 10v8a10 10 0 0 0 10 10" /><g>
-<path d="M60.0 391h336.5" /><path d="M490.5 391h336.5" /><g>
-<path d="M396.5 391h0.0" /><path d="M490.5 391h0.0" /><path d="M396.5 391a10 10 0 0 0 10 -10v0a10 10 0 0 1 10 -10" /><g>
-<path d="M416.5 371h54.0" /></g><path d="M470.5 371a10 10 0 0 1 10 10v0a10 10 0 0 0 10 10" /><path d="M396.5 391h20" /><g class="terminal ">
-<path d="M416.5 391h0.0" /><path d="M470.5 391h0.0" /><rect height="22" rx="10" ry="10" width="54" x="416.5" y="380"></rect><text x="443.5" y="395">HOLD</text></g><path d="M470.5 391h20" /></g></g><path d="M827.0 391h10" /><path d="M837.0 391h0.0" /></g><path d="M837.0 391h10" /><path d="M 847.0 391 h 20 m -10 -10 v 20 m 10 -20 v 20"></path></g><style>/* <![CDATA[ */
+<path d="M60.0 391h289.5" /><path d="M537.5 391h289.5" /><g>
+<path d="M349.5 391h0.0" /><path d="M443.5 391h0.0" /><path d="M349.5 391a10 10 0 0 0 10 -10v0a10 10 0 0 1 10 -10" /><g>
+<path d="M369.5 371h54.0" /></g><path d="M423.5 371a10 10 0 0 1 10 10v0a10 10 0 0 0 10 10" /><path d="M349.5 391h20" /><g class="terminal ">
+<path d="M369.5 391h0.0" /><path d="M423.5 391h0.0" /><rect height="22" rx="10" ry="10" width="54" x="369.5" y="380"></rect><text x="396.5" y="395">LOOP</text></g><path d="M423.5 391h20" /></g><g>
+<path d="M443.5 391h0.0" /><path d="M537.5 391h0.0" /><path d="M443.5 391a10 10 0 0 0 10 -10v0a10 10 0 0 1 10 -10" /><g>
+<path d="M463.5 371h54.0" /></g><path d="M517.5 371a10 10 0 0 1 10 10v0a10 10 0 0 0 10 10" /><path d="M443.5 391h20" /><g class="terminal ">
+<path d="M463.5 391h0.0" /><path d="M517.5 391h0.0" /><rect height="22" rx="10" ry="10" width="54" x="463.5" y="380"></rect><text x="490.5" y="395">HOLD</text></g><path d="M517.5 391h20" /></g></g><path d="M827.0 391h10" /><path d="M837.0 391h0.0" /></g><path d="M837.0 391h10" /><path d="M 847.0 391 h 20 m -10 -10 v 20 m 10 -20 v 20"></path></g><style>/* <![CDATA[ */
 	svg.railroad-diagram {
 		background-color: transparent;
 	}
