@@ -148,7 +148,7 @@ Przykładem polecenia tworzącego w systemie RetractorDB obiekt zwracający wart
 DECLARE pole_przypadkowe INTEGER STREAM random_stream, 0.1 DEVICE '/dev/random'
 ```
 
-Plik zadeklarowany jako `TEXTFILE` jest czytany jako ciąg tokenów rozdzielonych białymi znakami. Granice wierszy nie wyznaczają granic rekordów: liczbę wartości rekordu określa deklaracja pól i ich tablic. Domyślnie po końcu pliku odczyt wraca na początek; `ONESHOT` lub `--until-eof` wyłącza tę pętlę.
+Plik zadeklarowany jako `TEXTFILE` jest czytany jako ciąg tokenów rozdzielonych białymi znakami. Granice wierszy nie wyznaczają granic rekordów: liczbę wartości rekordu określa deklaracja pól i ich tablic. Domyślnie po końcu pliku odczyt wraca na początek. Dyrektywa `ONESHOT` ogranicza odczyt do jednego przebiegu. Tryb `--until-eof` wymusza jednokrotny odczyt źródeł bez `LOOP` i kończy plan po wyczerpaniu pierwszego z nich. Plik zadeklarowany z [`LOOP`](polecenie-declare-opcje-odczytu.md#loop) po końcu danych wraca na początek także w tym trybie.
 
 ### Niepoprawne wartości liczbowe w TEXTFILE
 
@@ -164,9 +164,9 @@ DECLARE pole_1 INTEGER STREAM cykliczny_stream, 0.1 TEXTFILE 'plik.txt'
 
 > **_NOTE:_** Opisana funkcjonalność ma pokrycie w teście: `Pattern7` opisanym w załączniku pt. [Testy Integracyjne](../zalaczniki/testy-integracyjne.md).
 
-Plik zadeklarowany jako `BINFILE` jest czytany jako ciąg surowych rekordów, również w pętli: po przeczytaniu ostatniego rekordu pozycja odczytu wraca na początek pliku.
+Plik zadeklarowany jako `BINFILE` jest czytany jako ciąg surowych rekordów. Obowiązują te same zasady powrotu na początek pliku co przy `TEXTFILE`.
 
-Trzy opcjonalne dyrektywy (`ONESHOT`, `DISPOSABLE`, `HOLD`) sterują cyklem życia źródeł plikowych - szczegółowy opis i tabela porównawcza znajdują się w rozdziale [Opcje odczytu](polecenie-declare-opcje-odczytu.md).
+Dyrektywy `DISPOSABLE`, `ONESHOT`, `LOOP` i `HOLD` sterują odczytem i cyklem życia źródeł plikowych. Ich opis i tabelę porównawczą zawiera rozdział [Opcje odczytu](polecenie-declare-opcje-odczytu.md).
 
 ## Forma przestarzała `FILE`
 
