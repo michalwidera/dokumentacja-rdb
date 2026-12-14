@@ -184,12 +184,12 @@ scripts/buildrdb.sh release package
 
 Opcja `package` ponownie ustawia produkcyjne wartości przełączników i przebudowuje wybrany katalog przed uruchomieniem CPack. Nie należy uruchamiać pakowania na katalogach `Release-Ablation` ani `Release-Probe`.
 
-Pakiety mają różne przeznaczenie:
+Domyślnie pakiety CLI zawierają `xretractor`, `xqry`, `xtrdb` i [`rql2svg`](opcje-wywolania/rql2svg.md). W katalogu `share/doc/retractordb/` względem prefiksu instalacji znajdują się `LICENSE`, wspólny plik `THIRD-PARTY-NOTICES.md` z notami licencyjnymi zależności silnika i `rql2svg` oraz instrukcja `rql2svg/README.md`. [Zestawienie licencji](https://github.com/michalwidera/retractordb/blob/v0.1.15/MATRIX_LICENSE_PL.md) opisuje składniki wydania 0.1.15.
 
 | Wariant | Zawartość domyślna i ścieżki |
 | --- | --- |
-| Linux: `package` (DEB/TGZ) | Trzy programy pod `/usr/bin`, jednostka systemd, licencja, domyślny TOML i przykłady konfiguracji. |
-| Linux: `package-portable` | Ścieżki względne: `bin/`, `share/doc/retractordb/LICENSE`, `share/retractordb/retractor.toml`; bez jednostki systemd. Usługę może utworzyć instalator webowy. |
+| Linux: `package` (DEB/TGZ) | Programy w `/usr/bin`, dokumentacja w `/usr/share/doc/retractordb/`, jednostka systemd, skrypt `xretractor-stop-post`, domyślny TOML i przykłady konfiguracji. |
+| Linux: `package-portable` | Ścieżki względne `bin/`, `share/doc/retractordb/` i `share/retractordb/retractor.toml`. Jednostkę systemd może utworzyć instalator webowy. |
 | Rozwojowy port Apple: `package` (TGZ) | Prefiks `/usr/local`, bez komponentu usługowego systemd; brak dostarczonej konfiguracji launchd. |
 
 CPack nie generuje pakietu źródłowego. Test `it_packaging` sprawdza dokładną zawartość DEB, jeśli dostępne jest `dpkg-deb`, oraz archiwum portable. Skrypty przygotowania linuxowych zasobów wydania znajdują się w `scripts/release_package/`; ich wykonanie i publikacja są odrębne od lokalnej instalacji.

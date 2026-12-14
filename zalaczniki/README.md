@@ -28,19 +28,11 @@ W obszarze załączników znalazły się dokumenty, które nie są związane bez
 
 - **[Opcje wywołania](opcje-wywolania/)**
 
-  Kompletna dokumentacja flag wiersza poleceń dla wszystkich trzech narzędzi systemu:
-
-  | Narzędzie    | Rola                                                                  |
-  | ------------ | --------------------------------------------------------------------- |
-  | `xretractor` | Główny proces przetwarzania: kompiluje zapytania RQL i realizuje plan |
-  | `xqry`       | Klient: odpytuje działający `xretractor` przez wspólną pamięć         |
-  | `xtrdb`      | Narzędzie inspekcji: analizuje artefakty binarne i metadane           |
-
-  Każde narzędzie opisano w osobnym podrozdziale wraz z przykładami wywołań i objaśnieniem znaczenia poszczególnych przełączników.
+  Opcje i przykłady wywołań programów `xretractor`, `xqry` i `xtrdb` oraz [`rql2svg`](opcje-wywolania/rql2svg.md) do rysowania planów zapytań.
 
 - **[Testy integracyjne](testy-integracyjne.md)**
 
-  Katalog wszystkich testów integracyjnych systemu z opisem weryfikowanej funkcjonalności. Testy integracyjne uruchamiają rzeczywiste binaria (`xretractor`, `xqry`, `xtrdb`) i porównują wyniki z wzorcami - w odróżnieniu od testów jednostkowych GTest, które testują izolowane klasy bibliotek.
+  Katalog wszystkich testów integracyjnych systemu z opisem weryfikowanej funkcjonalności. Testy integracyjne uruchamiają rzeczywiste binaria (`xretractor`, `xqry`, `xtrdb`, `rql2svg`) i porównują wyniki z wzorcami - w odróżnieniu od testów jednostkowych GTest, które testują izolowane klasy bibliotek.
 
   Scenariusze znajdują się we wspólnym drzewie **`test/IntegrationTest`**. Testy uruchamiające serwer otrzymują jedną z szesnastu przestrzeni `RDB_NAMESPACE` i blokadę zasobu CTest dla swojego katalogu, dzięki czemu większość z nich może działać równolegle bez kolizji nazw strumieni, IPC ani plików roboczych. Scenariusze badające globalną tożsamość, współpracę wielu serwerów i sprzątanie pozostałości mogą wymagać `RUN_SERIAL`.
 

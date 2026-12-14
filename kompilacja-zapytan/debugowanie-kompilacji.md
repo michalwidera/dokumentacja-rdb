@@ -38,7 +38,13 @@ Przykłady błędnych i poprawionych zapytań zawiera katalog [Błędy składni 
 
 ## Jak czytać plan kompilacji
 
-Dla kanonicznego `query.rql` z tego rozdziału plan wygląda następująco:
+Zapisz poniższe zapytanie jako `query.rql`. Dwa źródła zasilają strumień `merged`. Trzecie źródło, `core2`, jest niezależne.
+
+```rql
+{{#include ../regen/debug.rql}}
+```
+
+Polecenie `xretractor query.rql -c` wypisze plan, który za chwilę narysujemy za pomocą `rql2svg`.
 
 ```rasm
 {{#include ../regen/out/debug.txt}}
@@ -72,13 +78,27 @@ Adnotacje `tail` i `origin` są wypisywane tylko dla wartości dodatnich; brak d
 
 Plan jest uporządkowany topologicznie: każdy producent występuje przed strumieniami, które z niego korzystają. Bloki efemerydów (`DECLARE`) zawierają listę pól (wraz z dosłownym wymiarem `[N]` przy polach tablicowych i napisowych o `N > 1`) oraz ścieżkę do pliku danych. W strumieniach wynikowych tablice są już rozwinięte do pojedynczych pól, a pola `STRING` zachowują swój wymiar `[N]` dla `N > 1`.
 
-**Aliasowanie w planie**: jeśli dwa pola wyjściowe wskazują na ten sam `PUSH_ID`, są aliasami. W przykładzie `result_0` i `result_2` oba to `PUSH_ID(merged[0])` - potwierdzenie, że `merged[0]` i `core0[0]` to ta sama pozycja. Patrz [Aliasowanie](aliasowanie.md).
+**Aliasowanie w planie.** Pola `result_0` i `result_2` odczytują `merged[0]`. W bloku `result` w obu miejscach widzisz `PUSH_ID(result[0])`. Podobnie `result_1` i `result_3` odczytują `merged[2]` za pomocą `PUSH_ID(result[2])`. Zobacz [Aliasowanie](aliasowanie.md).
 
 **Substraty w planie**: automatycznie wygenerowany substrat pojawia się jako blok z nazwą w stylu `STREAM_HASH_core0_core1` - bez odpowiadającego `SELECT` w pliku źródłowym. Patrz [Substraty](substraty.md).
 
 ## Wizualizacja grafu zależności
 
-Zamiast tekstu można wygenerować graf w formacie DOT i przetworzyć przez `graphviz`:
+### Plan zapytania w SVG
+
+Uruchom [`rql2svg`](../zalaczniki/opcje-wywolania/rql2svg.md) z wydania 0.1.15 w katalogu z plikiem `query.rql`. Program sam wywoła `xretractor query.rql -c` i zapisze rysunek w pliku `plan.svg`. Opcja `--cards` dodaje do węzłów karty z wyrażeniami pól.
+
+```bash
+rql2svg query.rql --cards --outfile plan.svg
+```
+
+[![Plan zapytania. Operator + łączy core0 i core1 w merged, z którego powstaje result. Oddzielny tor pokazuje core2.](../assets/rql2svg-debug.svg)](../assets/rql2svg-debug.svg)
+
+Kliknij rysunek, aby otworzyć SVG w pełnym rozmiarze. Na lewo od `merged` znak `+` odpowiada instrukcji `STREAM_ADD`, a `W = 1` odpowiada adnotacji `tail=1`. Na karcie `result` widać, że zapytanie dwukrotnie wybiera tę samą parę pól. Strumień `core2` biegnie osobnym torem, bo żaden `SELECT` go nie używa.
+
+### Graf zależności w formacie DOT
+
+Jeśli chcesz prześledzić instrukcje stosu w węzłach grafu, wygeneruj plik DOT z opcjami `-f -t -s` i przetwórz go za pomocą Graphviz.
 
 ```bash
 xretractor -c -d -f -t -s query.rql > out.dot && dot -Tsvg out.dot -o out.svg
@@ -99,7 +119,7 @@ Graf pokazuje zależności między strumieniami jako krawędzie skierowane od ź
 
 Wyjście DOT powstaje dopiero po **udanej kompilacji**. `-d` nie pokazuje częściowego grafu odrzuconego planu. Uruchamiaj `dot` przez `&&`, jak powyżej, aby odmowa kompilacji nie prowadziła do przetwarzania pustego lub niekompletnego pliku.
 
-> **_NOTE:_** Opisana funkcjonalność ma pokrycie w teście: `issue31_doc` opisanym w załączniku pt. [Testy Integracyjne](../zalaczniki/testy-integracyjne.md).
+> **_NOTE:_** Generowanie grafu DOT sprawdza test `issue31_doc` opisany w załączniku [Testy Integracyjne](../zalaczniki/testy-integracyjne.md).
 
 ## Weryfikacja interwałów
 

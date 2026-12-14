@@ -1,11 +1,10 @@
 # Opcje wywołania
 
-RetractorDB składa się z trzech narzędzi wiersza poleceń, z których każde pełni odrębną rolę w architekturze systemu:
+Wybierz narzędzie według zadania. Każdy podrozdział zawiera opis opcji i przykłady wywołań.
 
-| Narzędzie      | Rola                                                                 |
-| -------------- | -------------------------------------------------------------------- |
-| `xretractor`   | Proces przetwarzania: kompiluje RQL i realizuje jeden niezależny plan |
-| `xqry`         | Klient: wyszukuje lub wskazuje instancję i komunikuje się przez jej IPC |
-| `xtrdb`        | Narzędzie inspekcji: analizuje artefakty binarne i metadane          |
-
-Każde z narzędzi opisano w osobnym podrozdziale.
+| Narzędzie | Rola |
+| --- | --- |
+| [`xretractor`](xretractor.md) | Kompiluje zapytania RQL i wykonuje plan przetwarzania. |
+| [`xqry`](xqry.md) | Wyszukuje instancję lub łączy się ze wskazaną instancją przez IPC. |
+| [`xtrdb`](xtrdb.md) | Analizuje artefakty binarne i metadane. |
+| [`rql2svg`](rql2svg.md) | Rysuje skompilowany plan zapytania RQL w formacie SVG. |

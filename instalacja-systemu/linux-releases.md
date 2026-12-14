@@ -2,7 +2,9 @@
 
 ## Instalacja gotowego wydania na Linuksie
 
-Instalator wymaga Bash, `curl`, `python3` i `sha256sum`. Rozpoznaje x86-64 i AArch64, wybiera archiwum `retractordb-<wersja>-linux-<architektura>-portable.tar.gz` i sprawdza SHA-256 z pola `digest` zasobu GitHub Releases. Przed instalacją kontroluje zawartość archiwum, architekturę ELF i możliwość uruchomienia wszystkich trzech programów. System z niezgodną wersją `glibc` lub `libstdc++`, dystrybucja oparta na musl albo ARM 32-bit może wymagać osobnego budowania ze źródeł.
+[Wydanie 0.1.15](https://github.com/michalwidera/retractordb/releases/tag/v0.1.15) zawiera archiwa portable dla x86-64 i ARM64 (AArch64) oraz pakiet DEB dla x86-64 (`amd64`). Każdy z tych pakietów zawiera `xretractor`, `xqry`, `xtrdb` oraz nowe narzędzie [`rql2svg`](../zalaczniki/opcje-wywolania/rql2svg.md) do rysowania planów zapytań RQL w formacie SVG.
+
+Instalator wymaga powłoki Bash oraz programów `curl`, `python3` i `sha256sum`. Rozpoznaje x86-64 i AArch64, wybiera archiwum `retractordb-<wersja>-linux-<architektura>-portable.tar.gz` i sprawdza SHA-256 z pola `digest` zasobu GitHub Releases. Przed instalacją kontroluje zawartość archiwum, architekturę ELF i możliwość uruchomienia każdego programu z pakietu. System z niezgodną wersją `glibc` lub `libstdc++`, dystrybucja oparta na musl albo ARM 32-bit może wymagać osobnego budowania ze źródeł.
 
 Dostępne wydania dla architektury hosta można sprawdzić poleceniem:
 
@@ -16,14 +18,14 @@ Domyślnie wybierana jest najnowsza stabilna wersja z odpowiednim archiwum. Wyda
 curl -fsSL https://retractordb.com/install.sh | bash -s -- install --user
 ```
 
-Programy `xretractor`, `xqry` i `xtrdb` są dostępne przez dowiązania w `~/.local/bin`. Jeżeli katalogu nie ma w `PATH`, należy go dodać w konfiguracji swojej powłoki. Instalator wypisuje taką wskazówkę, ale sam nie zmienia konfiguracji powłoki.
+Instalator tworzy dowiązania do programów w `~/.local/bin`. Jeżeli katalogu nie ma w `PATH`, dodaj go w konfiguracji powłoki. Instalator wyświetla wskazówkę i pozostawia konfigurację powłoki bez zmian.
 
-Można też najpierw pobrać i przeczytać skrypt:
+Aby najpierw przeczytać skrypt, a następnie zainstalować konkretną wersję, pobierz instalator do bieżącego katalogu.
 
 ```bash
 curl -fsSLO https://retractordb.com/install.sh
 less install.sh
-bash install.sh install --user
+bash install.sh install --version 0.1.15 --user
 ```
 
 ## Instalacja systemowa i usługa systemd
@@ -47,9 +49,18 @@ Sposoby dostarczania planu działającej usłudze opisano w [opcjach xretractor]
 
 ## Aktualizacja, wersje, status i usuwanie
 
+Przed aktualizacją binariów należy zatrzymać działające instancje. Wersje korzystające z różnych układów magistrali mają osobne rejestry i nie zapewniają wspólnej kontroli kolizji nazw strumieni ani plików magazynu. Aktualny układ opisano w rozdziale [Wiele instancji i magistrala](../architektura-systemu-przetwarzania-danych/wiele-instancji-i-magistrala.md).
+
+Aby zaktualizować instalację użytkownika do wersji 0.1.15 i sprawdzić dowiązania do czterech programów, wykonaj poniższe polecenia. Pomiń `--version 0.1.15`, aby wybrać najnowsze zgodne wydanie stabilne.
+
 ```bash
-curl -fsSL https://retractordb.com/install.sh | bash -s -- upgrade --user
+curl -fsSL https://retractordb.com/install.sh | bash -s -- upgrade --version 0.1.15 --user
 curl -fsSL https://retractordb.com/install.sh | bash -s -- status --user
+```
+
+Jeśli chcesz usunąć instalację użytkownika, użyj osobnego polecenia `uninstall`.
+
+```bash
 curl -fsSL https://retractordb.com/install.sh | bash -s -- uninstall --user
 ```
 
@@ -59,14 +70,12 @@ Instalator zapisuje programy w `<prefix>/lib/retractordb/versions/<wersja>` i ut
 
 Aktualizacja zarządzanej usługi systemd restartuje ją z nowym binarium. `uninstall` usuwa programy i własną jednostkę, zachowując konfigurację, pliki zapytań i konto usługi. Instalator nie przejmuje binariów zainstalowanych inną metodą w tym samym prefiksie; w takim przypadku należy wybrać osobny prefiks albo utrzymać dotychczasową metodę instalacji.
 
-Przed aktualizacją binariów należy zatrzymać działające instancje. Wersje korzystające z różnych układów magistrali mają osobne rejestry i nie zapewniają wspólnej kontroli kolizji nazw strumieni ani plików magazynu. Aktualny układ opisano w rozdziale [Wiele instancji i magistrala](../architektura-systemu-przetwarzania-danych/wiele-instancji-i-magistrala.md).
-
 ## Pakiet DEB
 
-Dla Debiana lub Ubuntu można pobrać zgodny z architekturą pakiet DEB z GitHub Releases i zainstalować go przez apt. Poniżej `pakiet.deb` oznacza pobrany plik:
+Na Debianie lub Ubuntu dla x86-64 pobierz [`retractordb-0.1.15-Linux.deb`](https://github.com/michalwidera/retractordb/releases/download/v0.1.15/retractordb-0.1.15-Linux.deb). W katalogu z pobranym plikiem uruchom poniższe polecenie. Na ARM64 użyj archiwum portable opisanego wyżej.
 
 ```bash
-sudo apt install ./pakiet.deb
+sudo apt install ./retractordb-0.1.15-Linux.deb
 ```
 
 Pakiet instaluje programy w `/usr/bin`, przygotowuje konfigurację i włącza usługę na następny start systemu. Aby uruchomić ją od razu:
@@ -84,7 +93,10 @@ Aktualizację wykonuje się przez `apt install ./<nowy-plik>.deb`, a usunięcie 
 xretractor --build-info
 xqry -h
 xtrdb -h
+rql2svg --version
 ```
+
+W wydaniu 0.1.15 ostatnie polecenie wypisuje `rql2svg 0.1.15`. Instrukcję narzędzia znajdziesz w `rql2svg/README.md`, a noty licencyjne zależności w `THIRD-PARTY-NOTICES.md`. Obie ścieżki są względne wobec `share/doc/retractordb/` w archiwum portable lub `/usr/share/doc/retractordb/` po instalacji DEB.
 
 `--build-info` pokazuje flagi optymalizatora gotowej binarki, bez uruchamiania silnika. Nie zastępuje testu działania własnego planu. Po instalacji warto sprawdzić również `command -v xretractor`, aby upewnić się, że `PATH` wskazuje wybraną instalację.
 

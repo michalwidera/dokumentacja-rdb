@@ -83,6 +83,7 @@
     * [xretractor](zalaczniki/opcje-wywolania/xretractor.md)
     * [xqry](zalaczniki/opcje-wywolania/xqry.md)
     * [xtrdb](zalaczniki/opcje-wywolania/xtrdb.md)
+    * [rql2svg](zalaczniki/opcje-wywolania/rql2svg.md)
   * [Geneza systemu](zalaczniki/geneza-systemu/README.md)
     * [Dlaczego wybrano taką nazwę dla systemu?](zalaczniki/geneza-systemu/dlaczego-wybrano-taka-nazwe-dla-systemu.md)
   * [Kolorowanie składni RQL](zalaczniki/kolorowanie-skladni/README.md)
