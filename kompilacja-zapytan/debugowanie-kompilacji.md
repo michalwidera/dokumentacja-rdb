@@ -63,14 +63,14 @@ nazwaStrumienia(delta) [tail=W] [origin=O]
 | `:- STREAM_ADD` | Operator sumy strumieni (`+` w FROM) |
 | `:- STREAM_HASH` | Operator przeplotu strumieni (`#` w FROM) |
 | `:- STREAM_TIMEMOVE(n)` | Przesunięcie w czasie (`>n` w FROM) |
-| `pole: TYP` | Pole schematu wynikowego po równaniu typów w górę |
+| `pole: TYP` lub `pole: TYP[N]` | Pole schematu (w strumieniu obliczanym po równaniu typów w górę); dla pól tablicowych w `DECLARE` i pól `STRING` o wymiarze `N > 1` za typem stoi dosłowny wymiar `[N]` (np. `INTEGER[4]`, `STRING[10]`), a dla `N = 1` sama nazwa typu |
 | `PUSH_ID(s[n])` | Odkłada na stos wartość pola `n` ze strumienia `s` - tu widoczny efekt aliasowania |
 | `PUSH_VAL(x)` | Odkłada stałą `x` na stos |
 | `ADD`, `MULTIPLY`, ... | Operacja arytmetyczna: zdejmuje dwa argumenty ze stosu, odkłada wynik |
 
 Adnotacje `tail` i `origin` są wypisywane tylko dla wartości dodatnich; brak danej adnotacji oznacza zero. Jeśli obie występują, `tail` poprzedza `origin`. Szczegóły obu wielkości opisuje rozdział [Ogony, początki logiczne i obserwowalność operatorów](../podstawy-matematyczne/ogony-i-obserwowalnosc-operatorow.md).
 
-Plan jest uporządkowany topologicznie: każdy producent występuje przed strumieniami, które z niego korzystają. Bloki efemerydów (`DECLARE`) zawierają listę pól i ścieżkę do pliku danych.
+Plan jest uporządkowany topologicznie: każdy producent występuje przed strumieniami, które z niego korzystają. Bloki efemerydów (`DECLARE`) zawierają listę pól (wraz z dosłownym wymiarem `[N]` przy polach tablicowych i napisowych o `N > 1`) oraz ścieżkę do pliku danych. W strumieniach wynikowych tablice są już rozwinięte do pojedynczych pól, a pola `STRING` zachowują swój wymiar `[N]` dla `N > 1`.
 
 **Aliasowanie w planie**: jeśli dwa pola wyjściowe wskazują na ten sam `PUSH_ID`, są aliasami. W przykładzie `result_0` i `result_2` oba to `PUSH_ID(merged[0])` - potwierdzenie, że `merged[0]` i `core0[0]` to ta sama pozycja. Patrz [Aliasowanie](aliasowanie.md).
 
