@@ -18,13 +18,13 @@ W obszarze załączników znalazły się dokumenty, które nie są związane bez
 
 - **[Kolorowanie składni RQL](kolorowanie-skladni/)**
 
-  Pliki zapytań RetractorDB (rozszerzenie `.rql`) mają dedykowane definicje kolorowania składni dla trzech środowisk:
+  Pliki zapytań RetractorDB (`.rql`) oraz deskryptory strumieni (`.desc`) mają definicje kolorowania składni dla trzech środowisk rozdzielonych na dwa repozytoria:
 
-  - **Visual Studio Code** - rozszerzenie `rql-vscode` instalowane z repozytorium GitHub,
-  - **Vim** - pliki `syntax/rql.vim` i `ftdetect/rql.vim`, instalowane przez `scripts/buildrdb.sh vimsyntax` lub ręcznie do `~/.vim/`,
-  - **bat / batcat** - definicja w formacie Sublime Text 3, instalowana przez `scripts/buildrdb.sh batsyntax`.
+  - **Visual Studio Code** - oficjalne rozszerzenie [**RetractorDB RQL**](https://marketplace.visualstudio.com/items?itemName=MichalWidera.rql) (`MichalWidera.rql` w Visual Studio Marketplace, kod źródłowy w osobnym repozytorium [`rql-vscode`](https://github.com/michalwidera/rql-vscode)) dla plików `.rql` i `.desc`, z opcjonalnym podglądem planu zapytania opartym na `rql2svg` i `xretractor` (RetractorDB ≥ 0.1.15 w Linuksie, WSL2 lub kontenerze),
+  - **Vim** - pliki `scripts/.vim/syntax/rql.vim` i `scripts/.vim/ftdetect/rql.vim` w repozytorium `retractordb` (dla `.rql`), instalowane przez `scripts/buildrdb.sh vimsyntax`, cel CMake `vimconf` lub ręcznie do `~/.vim/`,
+  - **bat / batcat** - definicja `scripts/sublime/retractorql.sublime-syntax` w repozytorium `retractordb` (format Sublime Text 3 dla `.rql` i `.desc`), instalowana przez `scripts/buildrdb.sh batsyntax` lub ręcznie.
 
-  Każde ze środowisk rozpoznaje słowa kluczowe RQL (`SELECT`, `DECLARE`, `RULE`, `STREAM`, …), typy danych, komentarze, literały łańcuchowe i wartości liczbowe.
+  Wszystkie trzy środowiska podświetlają polecenia RQL (`SELECT`, `DECLARE`, `RULE`, `LET`, `VAR`, `SET`, …), odwołania `?NAZWA`, dyrektywy (`STORAGE`, `SUBSTRAT`, `ROTATION`), typy danych (w tym `RATIONAL`), funkcje skalarne, agregatory, komentarze, literały łańcuchowe i wartości liczbowe; rozszerzenie VS Code obejmuje ponadto skróty i opcje wydania 0.1.15 (`LOOP`, `BFILE`, `TFILE`, `INT`), a definicje dla Vima i `bat` wymagają osobnej aktualizacji o te tokeny. Rozdział porównuje też definicje używane w tej książce (HTML i PDF).
 
 - **[Opcje wywołania](opcje-wywolania/)**
 
