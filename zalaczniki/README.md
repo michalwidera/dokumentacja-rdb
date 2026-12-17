@@ -6,7 +6,7 @@ W obszarze załączników znalazły się dokumenty, które nie są związane bez
 
 - **[Budowanie produkcyjne i warianty diagnostyczne](budowanie-produkcyjne-i-warianty-badawcze.md)**
 
-  Opis kontraktu bezpieczeństwa produkcyjnego `release` oraz izolowanych trybów `release-ablation` i `probe`. Rozdział przedstawia kontrolę czystości źródeł, jawne wartości przełączników optymalizatora, rozdzielenie katalogów CMake i Conan, weryfikację konfiguracji gotowej binarki oraz niezmiennik zgodności wyniku między wariantami.
+  Opis kontraktu bezpieczeństwa produkcyjnego `release` oraz izolowanych trybów `release-ablation` i `probe`. Rozdział przedstawia kontrolę czystości źródeł, jawne wartości przełączników optymalizatora, rozdzielenie katalogów CMake i Conan, weryfikację konfiguracji gotowej binarki, niezmiennik zgodności wyniku między wariantami, pakowanie, konfigurację sanitizerów (`RDB_SANITIZE`, `nightly-sanitize`) oraz opcjonalne API klienckie.
 
 - **[API monitorowania strumieni](api-monitorowania-strumieni.md)**
 
@@ -32,11 +32,11 @@ W obszarze załączników znalazły się dokumenty, które nie są związane bez
 
 - **[Testy integracyjne](testy-integracyjne.md)**
 
-  Katalog wszystkich testów integracyjnych systemu z opisem weryfikowanej funkcjonalności. Testy integracyjne uruchamiają rzeczywiste binaria (`xretractor`, `xqry`, `xtrdb`, `rql2svg`) i porównują wyniki z wzorcami - w odróżnieniu od testów jednostkowych GTest, które testują izolowane klasy bibliotek.
+  Przewodnik po katalogu **`test/IntegrationTest`** (157 katalogów scenariuszy z `CMakeLists.txt` w rewizji `3802afbb`) z opisem zamiaru każdego scenariusza oraz mapą wymagań `covers:` dla katalogu błędów RQL. Rozdział oddziela też pozostałe zestawy w drzewie `test/`: testy jednostkowe GTest (`test/UnitTest`, które zależnie od kontraktu również tworzą pliki, procesy potomne i IPC), testy narzędzia `rql2svg` (`test/Rql2svgTest`), testy skryptowe i opcjonalnego API monitorowania (`test/ScriptTest`, etykieta `api`), testy wiązania Pythona (`api/python/tests/` rejestrowane w `test/CMakeLists.txt`, etykieta `python`), strażników repozytorium z `test/CMakeLists.txt` oraz bramki badawcze (`test/research_gate`, poza `ninja test`).
 
-  Scenariusze znajdują się we wspólnym drzewie **`test/IntegrationTest`**. Testy uruchamiające serwer otrzymują jedną z szesnastu przestrzeni `RDB_NAMESPACE` i blokadę zasobu CTest dla swojego katalogu, dzięki czemu większość z nich może działać równolegle bez kolizji nazw strumieni, IPC ani plików roboczych. Scenariusze badające globalną tożsamość, współpracę wielu serwerów i sprzątanie pozostałości mogą wymagać `RUN_SERIAL`.
+  Scenariusze integracyjne silnika uruchamiają zainstalowane binaria (`xretractor`, `xqry`, `xtrdb`; dodatkowo `it_packaging` wywołuje `rql2svg -h` przy `RDB_RQL2SVG=ON`). Większość katalogów otrzymuje jedną z szesnastu przestrzeni `RDB_NAMESPACE`, własny `TMPDIR` i blokadę zasobu CTest, co pozwala na równoległe wykonanie bez kolizji nazw strumieni, IPC i plików roboczych; scenariusze badające globalną tożsamość, współpracę wielu serwerów lub sprzątanie pozostałości używają `RUN_SERIAL`. Oprawa `it_provenance_guard` sprawdza przed nimi zgodność programów z `PATH` z celami budowy oraz zgodność bieżących źródeł `test/IntegrationTest/` z manifestem z konfiguracji.
 
-  Uruchomienie: `ninja test` lub `ctest -R <nazwa> -V` w katalogu `build/Debug/`.
+  Uruchomienie z `build/Debug/`: `ninja install && ninja test` (zwykły zestaw bez `valgrind` i bez `api` przy `RDB_WITH_API=OFF`), `ninja test-valgrind`, `ninja test-api`, `ctest -L rql2svg` lub `ctest -R '^nazwa$' -V`; aktualną listę wpisów zwraca `ctest -N`.
 
 - **[API Python i Jupyter](python-jupyter-api.md)**
 

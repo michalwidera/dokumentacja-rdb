@@ -198,7 +198,20 @@ CPack nie generuje pakietu źródłowego. Test `it_packaging` sprawdza dokładn�
 
 Konfiguracja CMake sprawdza dostępne funkcje platformy i zapisuje wyniki `RDB_HAS_*` w `generated/platformConfig.h`. Lista `RDB_PLATFORM_FALLBACKS` określa świadomie dopuszczone ścieżki zastępcze. Na Linuksie domyślnie jest pusta. Jeśli kontrolowana próba wybiera niezadeklarowaną ścieżkę, konfiguracja kończy się błędem; najpierw należy sprawdzić `CMakeFiles/CMakeConfigureLog.yaml`, zamiast automatycznie dopisywać brakującą funkcję do listy.
 
-Opcja CMake `-DRDB_SANITIZE=address,undefined` włącza AddressSanitizer i UndefinedBehaviorSanitizer; wykrycie niezdefiniowanego zachowania przerywa wykonanie. Jest to argument konfiguracji CMake, a nie dodatkowa opcja `buildrdb.sh`. Sanitizery wymagają przebudowania testowanych binariów.
+Opcja CMake `-DRDB_SANITIZE=address,undefined` włącza AddressSanitizer i UndefinedBehaviorSanitizer; wykrycie niezdefiniowanego zachowania przerywa wykonanie (`-fno-sanitize-recover=undefined`). Jest to argument konfiguracji CMake, a nie dodatkowa opcja `buildrdb.sh`. Sanitizery wymagają przebudowania testowanych binariów.
+
+Na Linuksie okresowy przebieg CI (`manual-nightly-full`, zadanie `build-debug-sanitize-mydocker` w `.circleci/config.yml`) oraz jego lokalny odpowiednik `scripts/test-ci.sh --profile nightly-sanitize` konfigurują `build/Debug` z `-DRDB_SANITIZE=address,undefined`, budują i instalują binaria z równoległością 4, ustawiają `ASAN_OPTIONS=log_path=<katalog_roboczy>/build/sanitizer-logs/asan` oraz `UBSAN_OPTIONS=print_stacktrace=1`, a następnie uruchamiają:
+
+```bash
+ctest -j 4 -V -LE 'valgrind|api' -E '^(it_slot_schedule-run|it_packaging)$'
+```
+
+Po głównym przebiegu `ctest` wykonywane są zawsze testy API (`cmake --build build/Debug --target test-api`) oraz kontrola `Sanitizer reports (ASan/LSan)`, która kończy zadanie błędem, gdy w `build/sanitizer-logs/` powstał jakikolwiek raport ASan lub LSan (także jeśli skrypt testu nie przekazał błędu do CTest). Raporty UBSan trafiają na `stderr` i przerywają proces kodem `1`.
+
+Dwa wpisy wyłączone z `nightly-sanitize` przez `-E`:
+
+- `it_slot_schedule-run` - na 4 vCPU pod narzutem ASan zawodził w asercjach czasu zegara ściennego (3/3 przebiegi bez raportu sanitizera; otwarte zagadnienie `#652`). Scenariusz nadal biegnie w zwykłych przebiegach `Debug` i `Release` (nie ma wariantu Valgrinda).
+- `it_packaging` - CPack kompresujący binaria `Debug` z instrumentacją ASan przekracza limit czasu 60 s, a sam test sprawdza układ pakietów zamiast wykonywać kod silnika. Scenariusz nadal biegnie w zwykłych przebiegach `Debug` i `Release`.
 
 Na rozwojowym porcie Apple gotowym wejściem jest `scripts/macos-build.sh --sanitize`. Zwykły przebieg testów bez Valgrinda nie włącza sanitizerów automatycznie. `scripts/macos-build.sh release` wybiera konfigurację Release, ale nie realizuje produkcyjnego kontraktu `buildrdb.sh release`. Pełny przebieg i ograniczenia opisuje [środowisko rozwojowe Apple](../instalacja-systemu/source-build.md#środowisko-rozwojowe-apple).
 
