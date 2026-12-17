@@ -13,7 +13,7 @@ To wyrażenie algebraiczne postaci C=A+B stworzy strumień danych o polach C(a<s
 
 Aby dokonać przeplotu strumienia danych zbiory A i B powinny posiadać te same schematy danych. Załóżmy więc że istnieje strumień D(d<sub>1</sub> int),1 – napływający podobnie jak strumień A – raz na sekundę.
 
-To wyrażenie algebraiczne postaci E=B#D stworzy strumień: E(e<sub>1</sub> int),⅓. Szybkość ⅓ bierze się ze wzoru (1\*½)/(1+½). Wzór znajdziesz przy definicji operacji przeplotu.
+Przeplot `E = B # D` tworzy strumień E z jednym polem e<sub>1</sub> typu int. Z [definicji przeplotu](algebra-regularnych-serii-czasowych.md) otrzymujemy interwał (½·1)/(½+1) = ⅓ s.
 
 W tak zdefiniowanych strumieniach nadal poprawne jest wyrażenie:
 
@@ -25,7 +25,7 @@ I takie wyrażenia mogą się pojawić jako poprawne względem opracowanej algeb
 
 ## Dalsze przykłady
 
-Pozostając przy zdefiniowanych powyżej strumieniach A(a<sub>1</sub> int, a<sub>2</sub> int),1, B(b<sub>1</sub> int),½ i D(d<sub>1</sub> int),1 oraz strumieniach wynikowych C=A+B i E=B#D – poniżej zestawiono kolejne poprawne wyrażenia algebraiczne. Odpowiedniki wszystkich tych wyrażeń występują w klauzulach FROM zapytań w testach integracyjnych systemu i są weryfikowane przy każdej kompilacji projektu.
+W kolejnych przykładach korzystam z tych samych strumieni A, B i D oraz wyników `C = A + B` i `E = B # D`. Na końcu rozdziału zestawiłem wyrażenia z ich odpowiednikami w klauzulach `FROM` zapytań z testów integracyjnych.
 
 Przeplot wyniku przeplotu:
 
@@ -55,11 +55,11 @@ Przesunięcie sekwencji nie zmienia szybkości strumienia – zmienia tylko dost
 Rozplątanie:
 
 ```
-K=E&1
-L=E%½
+K = E & 1
+L = E % 1/2
 ```
 
-Prawym argumentem operatorów rozplątania jest liczba wymierna, nie strumień. Podstawiając do wzorów z definicji rozplątania: K ma szybkość (⅓·1)/|⅓−1|=½ – rozplątanie lewostronne odzyskuje ze splotu E strumień B. Analogicznie L ma szybkość (⅓·½)/|⅓−½|=1 – rozplątanie prawostronne odzyskuje strumień D. Rozplątanie jest odwrotnością przeplotu, tak jak dzielenie jest odwrotnością mnożenia.
+Aby odzyskać lewą składową B, podajemy po `&` interwał prawej składowej D. Otrzymujemy w K kolejne rekordy B z interwałem (⅓·1)/(1−⅓) = ½ s. Aby odzyskać D, podajemy po `%` interwał B. Otrzymujemy w L kolejne rekordy D z interwałem (⅓·½)/(½−⅓) = 1 s. Oba argumenty są większe od interwału E, czyli ⅓ s.
 
 Różnica:
 
@@ -67,7 +67,7 @@ Różnica:
 M=C-1
 ```
 
-Różnica jest operacją odwrotną do sumy – wydobywa ze sklejonego strumienia C składnik wskazany liczbą wymierną po prawej stronie operatora.
+Suma `C = A + B` ma interwał ½ s. Dla interwału docelowego 1 s różnica wybiera rekordy C o indeksach 0, 2, 4, … Każdy rekord M zawiera wszystkie trzy pola sumy. W dwóch pierwszych polach otrzymujemy kolejne rekordy A, w trzecim co drugi rekord B. Aby odtworzyć sam strumień A, wybieramy w `SELECT` tylko dwa pierwsze pola.
 
 Agregacja i serializacja:
 
@@ -84,7 +84,7 @@ Wszystkie powyższe formy można łączyć w dowolnie złożone wyrażenia – j
 
 ## Pokrycie przykładów w testach integracyjnych
 
-Każda z przytoczonych form wyrażeń ma swój odpowiednik we wspólnym katalogu `test/IntegrationTest` repozytorium RetractorDB, wykonywany przy każdej kompilacji projektu:
+Poniższe przykłady pochodzą z katalogu `test/IntegrationTest` w repozytorium RetractorDB. W testach mogą występować inne nazwy strumieni i inne interwały.
 
 | Wyrażenie z rozdziału | Forma w teście | Test integracyjny |
 |---|---|---|
@@ -94,10 +94,10 @@ Każda z przytoczonych form wyrażeń ma swój odpowiednik we wspólnym katalogu
 | H=A+B+D (suma wieloargumentowa) | `s1+s2+s3`, `s1+s2+s3+s4` | `IntegrationTest/issue167_triarg` |
 | I=D+((A+B)>1) | `s3+((s1+s2)>1)` | `IntegrationTest/issue167_dedup_cascaded` |
 | J=(B>1)#D oraz (B#D)>1 | `(core1>1)#core2`, `(core1#core2)>1` | `IntegrationTest/subquery` |
-| K=E&1, L=E%½ (rozplątanie) | `core0&1.5`, `core0%4` | `IntegrationTest/Data` (all-operators) |
+| `K=E&1`, `L=E%1/2` (rozplątanie) | `c&1/8`, `c%1/16` po `sa#sb` | `IntegrationTest/deinterleave_roundtrip` |
 | M=C−1 (różnica) | `core0-1/2` | `IntegrationTest/Data` (all-operators) |
 | przesunięcie sumy, jak w F | `(s1+s2)>1`, `(core0+core1)>5` | `IntegrationTest/issue167_dedup_field_names`, `IntegrationTest/issue56_timeshift` |
 | N=A@(1,4), P=A@(1,−4), R=A@(2,2) | `core1@(1,4)`, `core1@(1,-4)`, `core1@(2,2)` | `IntegrationTest/agse1` (dalsze warianty skoku i szerokości: `agse2`, `agse3`) |
 | S=(A@(2,2))@(1,1) (Agse kaskadowe) | `signalText3@(1,1)` | `IntegrationTest/agse1` |
 
-Testy porównują wyniki wykonania zapytań z plikami wzorcowymi (pattern), więc powyższe wyrażenia są weryfikowane nie tylko składniowo, ale i co do wartości oraz szybkości strumieni wynikowych.
+Zakres sprawdzenia zależy od scenariusza. Na przykład `subquery` porównuje wydruk planu i graf DOT z plikami wzorcowymi. Z kolei `deinterleave_roundtrip` wykonuje plan i porównuje zapisane rekordy przeplotu z oczekiwaną sekwencją, a wyniki obu rozplotów z początkowymi fragmentami odpowiednich danych wejściowych.

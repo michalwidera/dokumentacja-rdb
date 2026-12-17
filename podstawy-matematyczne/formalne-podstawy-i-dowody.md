@@ -79,7 +79,7 @@ Operatory wprowadzone w języku zapytań mają swoje formalne odpowiedniki. Poni
 | Suma | Σ | `+` |
 | Różnica | δ | `-` |
 | Przeplot (splątanie) | φ | `#` |
-| Rozplątanie i jego dopełnienie | Θ, ∼Θ | `&` , `%` |
+| Rozplątanie lewostronne i prawostronne | Θ, ∼Θ | `&`, `%` |
 | Agregacja i serializacja (AGSE) | Ψ | `@` |
 | Przesunięcie | τ | `>` |
 
@@ -88,18 +88,32 @@ Dla samodzielności dowodów przytaczam dwie definicje, do których będę się 
 **Przeplot** φ(A, B) tworzy strumień wynikowy, którego kolejne krotki wyznacza reguła:
 
 \\[
-c_{n}= \left\\{ \begin{array}{cc} b_{n-\left\lfloor n z \right\rfloor } & \left\lfloor n z \right\rfloor = \left\lfloor \left( n+1\right) z \right\rfloor \\\\ a_{\left\lfloor n z \right\rfloor } & \left\lfloor n z \right\rfloor \neq \left\lfloor \left( n+1\right) z \right\rfloor \end{array} \right. , \ z = \frac{\Delta _{b}}{\Delta _{a}+\Delta _{b}}, \ \Delta _{c}=\frac{\Delta _{a}\Delta _{b}}{\Delta _{a}+\Delta _{b}}
+c_n=\left\\{
+\begin{array}{cc}
+b_{n-\lfloor nz\rfloor} & \lfloor nz\rfloor = \lfloor(n+1)z\rfloor \\\\
+a_{\lfloor nz\rfloor} & \lfloor nz\rfloor \ne \lfloor(n+1)z\rfloor
+\end{array}
+\right. ,\qquad z=\frac{\Delta_b}{\Delta_a+\Delta_b},\qquad
+\Delta_c=\frac{\Delta_a\Delta_b}{\Delta_a+\Delta_b}.
 \\]
 
-**Rozplątanie** definiują dwa komplementarne wzory – operator Θ odtwarzający pierwotny strumień oraz operator ∼Θ wyznaczający „resztę" rozplątania:
+**Rozplątanie** strumienia \\(C=\varphi(A,B)\\) opisują dwa komplementarne wzory. Operator Θ (`&`) z argumentem \\(\Delta_b\\) odtwarza lewą składową A.
 
 \\[
-a_{n} = c_{n+ \left\lceil \frac{(n+1)\Delta _{a}}{\Delta _{b}} \right\rceil },\ \Delta _{a}=\frac{\Delta _{c}\Delta _{b}}{\left\vert \Delta _{c}-\Delta _{b}\right\vert }
+a_n=c_{n+\left\lceil (n+1)\Delta_a/\Delta_b\right\rceil},\qquad
+\Delta_a=\frac{\Delta_c\Delta_b}{\Delta_b-\Delta_c},\qquad
+0<\Delta_c<\Delta_b.
 \\]
 
+Operator ∼Θ (`%`) z argumentem \\(\Delta_a\\) odtwarza prawą składową B, nazywaną dalej residuum.
+
 \\[
-b_{n} = c_{n+\left\lfloor \frac{n\Delta_{b}}{\Delta_{a}}\right\rfloor},\ \Delta_{b}=\frac{\Delta_{c}\Delta_{a}}{\left\vert \Delta_{c}-\Delta_{a}\right\vert }
+b_n=c_{n+\left\lfloor n\Delta_b/\Delta_a\right\rfloor},\qquad
+\Delta_b=\frac{\Delta_c\Delta_a}{\Delta_a-\Delta_c},\qquad
+0<\Delta_c<\Delta_a.
 \\]
+
+Odwracalność dotyczy ciągów rekordów i ich interwałów. [Czas dostępności](ogony-i-obserwowalnosc-operatorow.md#ogony-operatorów-fazowych) wyznaczamy osobno dla każdego wyniku.
 
 ## Twierdzenie 1: przeplot zapewnia pokrycie zbiorów
 
@@ -126,7 +140,7 @@ Twierdzenie wiąże obie sekwencje wyboru próbek w operacji rozplątania z sekw
 
 > **✅ Uwaga**
 >
-> **Twierdzenie.** Niech a, b ∈ ℕ<sub>>0</sub> reprezentują wymierny stosunek temp strumieni składowych, ∆<sub>a</sub>/∆<sub>b</sub> = a/b. Obie sekwencje wyboru krotek opisujące operację rozplątania są – z dokładnością do wyrównania indeksów wskazanego w dowodzie – szczególnym przypadkiem sekwencji Beatty spełniającym postulaty twierdzenia Fraenkela dla parametrów wymiernych. W konsekwencji dokonują one podziału zbioru ℕ₀ := ℕ ∪ {0}, czyli zbioru indeksów strumienia splątanego, a rozplątanie dokładnie odwraca splątanie przy użyciu wyłącznie arytmetyki liczb wymiernych.
+> **Twierdzenie.** Niech dodatnie liczby całkowite a i b opisują stosunek interwałów składowych \\(\Delta_a/\Delta_b=a/b\\). Obie sekwencje wyboru krotek opisujące operację rozplątania są – z dokładnością do wyrównania indeksów wskazanego w dowodzie – szczególnym przypadkiem sekwencji Beatty'ego spełniającym postulaty twierdzenia Fraenkela dla parametrów wymiernych. W konsekwencji dokonują one podziału zbioru ℕ₀ := ℕ ∪ {0}, czyli zbioru indeksów strumienia splątanego, a rozplątanie dokładnie odwraca splątanie przy użyciu wyłącznie arytmetyki liczb wymiernych.
 
 
 **Dowód – część pierwsza (sprowadzenie do postaci Beatty).** Sekwencja wyboru krotek residuum rozplątania (operator ∼Θ) ma postać:
@@ -213,15 +227,17 @@ Jeśli n·a/b ∈ ℤ, to ⌈n·a/b⌉ = n·a/b, a ponieważ 0 < nwd(a,b)/b < 1:
 
 co ponownie daje dowodzoną tożsamość.
 
-Obie sekwencje wyboru opisujące operację rozplątania są więc – z dokładnością do jednostkowego przeindeksowania z części drugiej – sekwencjami Beatty spełniającymi postulaty Fraenkela dla parametrów wymiernych: para B(a/(a+b), 0) i B(b/(a+b), nwd(a,b)/(a+b)) dokonuje podziału zbioru ℕ, a wraz z początkowym wyrazem residuum 0 z części pierwszej – podziału zbioru ℕ₀, pełnego zbioru indeksów strumienia splątanego. Strumień odtworzony i residuum są zatem dokładne. ∎
+Obie sekwencje wyboru opisujące operację rozplątania są więc – z dokładnością do jednostkowego przeindeksowania z części drugiej – sekwencjami Beatty'ego spełniającymi postulaty Fraenkela dla parametrów wymiernych. Para B(a/(a+b), 0) i B(b/(a+b), nwd(a,b)/(a+b)) dokonuje podziału zbioru ℕ, a wraz z początkowym wyrazem residuum 0 z części pierwszej – podziału zbioru ℕ₀, pełnego zbioru indeksów strumienia splątanego.
+
+Pozostaje ustalić, której składowej odpowiada każda część tego podziału. W pierwszych \\(k\\) rekordach przeplotu jest \\(\lfloor kz\rfloor\\) rekordów A. Aby znalazł się wśród nich \\(a_n\\), potrzeba co najmniej \\(n+1\\) rekordów A. Najmniejsze takie \\(k\\) wynosi \\(\lceil(n+1)/z\rceil\\). Ponieważ numerujemy od zera, \\(a_n\\) zajmuje pozycję \\(\lceil(n+1)/z\rceil-1=n+\lceil(n+1)a/b\rceil\\). To dokładnie indeks wskazany przez Θ. Pozostałe pozycje wybiera ∼Θ, a z twierdzenia 1 wiemy, że występują na nich kolejno wszystkie rekordy B. ∎
 
 > **✅ Uwaga**
 >
-> **Wniosek (dokładna odwracalność na liczbach wymiernych).** Dla strumieni o tempach wymiernych operatory Θ i ∼Θ odtwarzają strumienie składowe φ(A, B) dokładnie (bit w bit): żadna krotka nie ginie, nie dubluje się ani nie zmienia kolejności względem swojego strumienia składowego. Para (φ; Θ, ∼Θ) zachowuje się więc jak mnożenie i dzielenie, a para (Σ; δ) jak dodawanie i odejmowanie w zbiorze regularnych serii czasowych.
+> **Wniosek (dokładna odwracalność na liczbach wymiernych).** Dla dodatnich interwałów wymiernych Θ wybiera z φ(A, B) kolejno wszystkie krotki A, a ∼Θ wszystkie krotki B. Każda krotka wraca na swoją pozycję w ciągu źródłowym. W Lean odpowiadają temu twierdzenia `recover_original` i `recover_residue`, połączone w `deinterleave_inverts_interleave`.
 
 > **⚠️ Ostrzeżenie**
 >
-> Praktyczny morał z tego dowodu: w implementacji nie wolno opuszczać dziedziny liczb wymiernych nawet na chwilę. Niejawne rzutowanie wyniku pośredniego na liczbę zmiennoprzecinkową łamie założenia powyższego twierdzenia. Materializację do postaci zmiennoprzecinkowej należy odłożyć do momentu jawnego zastosowania operacji podłogi lub sufitu.
+> Przy wyznaczaniu indeksów trzeba zachować dokładność aż do obliczenia podłogi lub sufitu. Zaokrąglenie ilorazu do liczby zmiennoprzecinkowej może zmienić wybrany indeks. Funkcje `Div` i `Mod` w `SOperations.hpp` wykonują te obliczenia na liczbach całkowitych.
 
 
 ## Własności operatorów wykorzystywane w optymalizacji

@@ -30,47 +30,41 @@ Operacje jakie możemy na takim zbiorze danych wykonać zdefiniowałem następuj
 * przesunięcie sekwencji
 * agregacja i serializacja
 
-W operacji przeplotu biorą udział dwa różne strumienie danych.
-
-Definiujemy ją następująco:
+Przeplot dwóch strumieni A i B oznaczamy symbolem `#`. Dla dodatnich interwałów \\(\Delta_a\\) i \\(\Delta_b\\) definiujemy strumień `C = A # B` równaniem
 
 \\[
-c_{n}=\left\\{ 
+c_n=\left\\{
 \begin{array}{cc}
-b_{n-\left\lfloor n z \right\rfloor } & \left\lfloor n z
-\right\rfloor =\left\lfloor \left( n+1\right) z \right\rfloor \\\\ 
-a_{\left\lfloor n z \right\rfloor } & \left\lfloor n z \right\rfloor
-\neq \left\lfloor \left( n+1\right) z \right\rfloor%
-\end{array}%
-\right. , z =\frac{\Delta _{b}}{\Delta _{a}+\Delta _{b}},\Delta _{c}=%
-\frac{\Delta _{a}\Delta _{b}}{\Delta _{a}+\Delta _{b}}
+b_{n-\lfloor nz\rfloor} & \lfloor nz\rfloor = \lfloor(n+1)z\rfloor \\\\
+a_{\lfloor nz\rfloor} & \lfloor nz\rfloor \ne \lfloor(n+1)z\rfloor
+\end{array}
+\right. ,\qquad z=\frac{\Delta_b}{\Delta_a+\Delta_b},\qquad
+\Delta_c=\frac{\Delta_a\Delta_b}{\Delta_a+\Delta_b}.
 \\]
 
-Argumentem operacji splątania (przeplotu) są dwa strumienie danych A i B, każdy z własną szybkością napływu danych. Wynikiem jest strumień wynikowy C – z nową różną od dwóch poprzednich szybkością napływu wyznaczoną wzorem powyżej.
+Wśród pierwszych \\(n\\) rekordów C jest dokładnie \\(\lfloor nz\rfloor\\) rekordów A. Jeżeli po zwiększeniu \\(n\\) o jeden ta liczba rośnie, kolejny rekord pobieramy z A. W przeciwnym razie pobieramy go z B. Ponieważ \\(0<z<1\\), przeplot zaczyna się od \\(b_0\\).
 
-Operację będziemy oznaczać symbolem #.
+**Rozplątanie (rozplot)** pozwala odzyskać każdą ze składowych przeplotu. Lewym argumentem operatora jest strumień C, a prawym liczba wymierna określająca interwał **drugiej składowej**. Interwał ten musi być dłuższy od \\(\Delta_c\\), ponieważ częstość przeplotu jest sumą częstości obu składowych.
 
-Operację rozplątania definiujemy poprzez dwie operacje.
-
-1\. Rozplątanie lewostronne jako strumień A w postaci:
+**Rozplot lewostronny** (`&`) odzyskuje A. Podajemy interwał \\(\Delta_b\\) strumienia B.
 
 \\[
-a_{n} = c_{n+ \left\lceil  \frac{(n+1)\Delta _{a}}{\Delta _{b}} \right\rceil },\ \Delta _{a}=\frac{\Delta _{c}\Delta _{b}}{\left\vert \Delta _{c}-\Delta _{b}\right\vert }
+a_n=c_{n+\left\lceil (n+1)\Delta_a/\Delta_b\right\rceil},\qquad
+\Delta_a=\frac{\Delta_c\Delta_b}{\Delta_b-\Delta_c},\qquad
+0<\Delta_c<\Delta_b.
 \\]
 
-2. Rozplątanie prawostronne jako strumień B w postaci:
+**Rozplot prawostronny** (`%`) odzyskuje B. Podajemy interwał \\(\Delta_a\\) strumienia A.
 
 \\[
-b_{n} = c_{n+\left\lfloor \frac{n\Delta_{b}}{\Delta_{a}}\right\rfloor},\ \Delta_{b}=\frac{\Delta_{c}\Delta_{a}}{\left\vert \Delta_{c}-\Delta_{a}\right\vert }
+b_n=c_{n+\left\lfloor n\Delta_b/\Delta_a\right\rfloor},\qquad
+\Delta_b=\frac{\Delta_c\Delta_a}{\Delta_a-\Delta_c},\qquad
+0<\Delta_c<\Delta_a.
 \\]
 
-Operacje rozplątania 1 i 2 będziemy oznaczać symbolami & i %.
+Dla \\(\Delta_a=1/2\\) s i \\(\Delta_b=1\\) s przeplot ma interwał \\(1/3\\) s. Wyrażenie `C & 1` odtwarza zatem A, a `C % 1/2` odtwarza B. Odzyskujemy kolejność i wartości rekordów oraz interwał każdej składowej. Chwila dostępności rekordu zależy także od [ogona startowego](ogony-i-obserwowalnosc-operatorow.md#ogony-operatorów-fazowych).
 
-Argumentem operacji rozplątania jest splątany strumień danych oraz wymierna liczba określająca szybkość napływu odplątywanego strumienia danych. W wyniku operacji otrzymujemy strumień danych z wyznaczoną szybkością wzorem powyżej.
-
-Operacje splątania i rozplątania są komplementarne. Oznacza to że przypominają operacje mnożenia i dzielenia w zbiorze liczb naturalnych. W wyniku mnożenia otrzymujemy pewien wynik natomiast w wyniku dzielenia – czasem dochodzi reszta, istotne jest również to co przez co dzielimy i w jakiej kolejności.
-
-Operacje sumy zdefiniowałem następująco:
+Sumę `C = A + B` zdefiniowałem wzorem
 
 \\[
 c_{n}=\left\\{ 
@@ -81,20 +75,16 @@ a_{ \left\lfloor  \frac {n\Delta_{b}}{\Delta_{a}} \right\rfloor }|b_{n} & \Delta
 \right. ,\Delta_{c}=\min \left( \Delta_{a},\Delta_{b}\right)
 \\]
 
-Szybszy strumień narzuca tempo wyniku: każdy jego element zostaje sklejony (symbol | oznacza konkatenację krotek) z elementem zajmującym współindeksowany slot strumienia wolniejszego.
+Szybszy strumień narzuca tempo wyniku. Każdy jego element zostaje sklejony z elementem zajmującym współindeksowany slot strumienia wolniejszego. Symbol `|` oznacza konkatenację krotek.
 
-Natomiast różnicę opisuje wzór:
+Różnica `M = C - r` wybiera ze strumienia C całe rekordy. Jej prawy argument \\(r\\) określa docelowy interwał wyniku.
 
 \\[
-a_{n}=\left\\{ 
-\begin{array}{cc}
-c_{n} & \Delta_{b}\geqslant \Delta_{a} \\\\ 
-c_{\left\lceil \frac{n\Delta_{a}}{\Delta_{b}}\right\rceil } & \Delta_{b}<\Delta_{a}
-\end{array}
-\right.
+m_n=c_{\left\lceil nr/\Delta_c\right\rceil},\qquad
+\Delta_m=r,\qquad r\geq\Delta_c>0.
 \\]
 
-Te operacje oznaczać będziemy znakami + oraz -.
+Przy \\(r=\Delta_c\\) zachowujemy wszystkie rekordy. Przy \\(r>\Delta_c\\) wybieramy z C tylko część z nich. Jeżeli C jest sumą A i B, to dla \\(r=\Delta_a\\) pola pochodzące z A odtwarzają kolejne rekordy A. Aby otrzymać samą składową A, trzeba jeszcze wybrać te pola na liście `SELECT`.
 
 Wykonanie przyczynowe rozszerza matematyczny strumień S = (s<sub>n</sub>, ∆) o **początek logiczny** O<sub>S</sub> ∈ ℕ oraz **ogon startowy** W<sub>S</sub> ∈ ℕ. Początek logiczny wskazuje indeks pierwszego rekordu, który w ogóle istnieje, a ogon określa, przez ile kolejnych slotów istniejący rekord nie jest jeszcze gotowy. Żaden z tych slotów nie jest rekordem: silnik nie wstawia zer ani zastępczych rekordów all-null.
 

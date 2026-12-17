@@ -12,12 +12,12 @@ Każdy przykład jest kompletny - zawiera opis problemu, projekt zapytań RQL, u
 
   Przykład obejmuje:
 
-  - projektowanie współczynników filtru w programie GNU Octave (algorytm Remeza, metoda `remez()`),
-  - przeniesienie współczynników do pliku tekstowego i wczytanie ich jako strumień `DECLARE`,
-  - implementację splotu dyskretnego jako zestawu zapytań `SELECT` z operatorem ruchomego okna `@` i rozwinięciem symbolu `_`,
-  - wizualizację przebiegu filtracji w czasie rzeczywistym za pomocą `xqry` i `gnuplot`.
+  - projektowanie 25-współczynnikowego filtru rzędu 24 w programie GNU Octave z pakietem `signal` (algorytm Remeza, funkcja `remez()`),
+  - zapis kompletnego rekordu współczynników do pliku `filterremez.txt` i wczytanie go jako strumień `DECLARE ... TEXTFILE`,
+  - implementację splotu dyskretnego jako zestawu zapytań `SELECT` z operatorem ruchomego okna `@(1,25)`, rozwinięciem symbolu `_`, redukcją `SUMC` i przeskalowaniem wyjścia,
+  - wizualizację grafu planu (`dot` z pakietu Graphviz) oraz przebiegu filtracji w czasie rzeczywistym za pomocą `xqry` i `gnuplot`.
 
-  Wynikiem jest działający system filtrujący sygnał pseudolosowy (50 Hz) do pasma 0–2 Hz, obserwowany na żywo podczas działania xretractor.
+  Wynikiem jest działający system filtrujący sygnał pseudolosowy (50 Hz) do pasma 0–2 Hz, obserwowany na żywo podczas działania `xretractor`.
 
 - **[Analiza sygnałów EKG (MIT-BIH)](wizualizacja-ekg-mit-bih.md)**
 

@@ -1,49 +1,46 @@
 # Implementacja modelu
 
-Opracowane równania algebry zaimplementowano pierwotnie w języku Python. Jest to znany mi najbardziej efektywny sposób modelowania i numerycznego weryfikowania hipotez. Każdy z operatorów został zaimplementowany wewnątrz osobnej funkcji. Operacje realizowane na zmiennych wymiernych (biblioteka Fraction). Wyniki prezentowane są w postaci ograniczonych tablic. Operatory te jednak w końcowej implementacji realizują operacje na nieskończonych strukturach danych.
+Równania algebry zaimplementowałem pierwotnie w języku Python. Jest to znany mi najbardziej efektywny sposób modelowania i numerycznego weryfikowania hipotez. Do obliczeń na liczbach wymiernych użyłem typu `Fraction` z modułu `fractions`. W przykładach wystarczą nam początkowe fragmenty strumieni. Aby łatwo rozpoznać pochodzenie każdego elementu, oznaczymy rekordy A liczbami, a rekordy B literami.
 
 ### Operacja przeplotu
 
-Na początku zbudujmy operację przeplotu:
+Zacznijmy od dwóch strumieni o jednakowych interwałach. Funkcja `hash` tworzy pierwszych 20 rekordów przeplotu. Zmienna `j` podaje, ile rekordów A pobraliśmy przed krokiem `i`.
 
 **Kod źródłowy**
 
 ```python
-# Operacja splątania (hash) dwóch list z określonymi krokami (delta).
 from fractions import Fraction
-from math import floor, ceil
+from math import floor
 
 A = range(1, 24)
 deltaA = Fraction(1, 2)
-B = list(map(chr, range(ord('a'), ord('z')+1)))
+B = list("abcdefghijklmnopqrstuvwxyz")
 deltaB = Fraction(1, 2)
 
-def hash(A: list, deltaA: Fraction, B: list, deltaB: Fraction):
-  result = []
-  delta = deltaB / (deltaA + deltaB)
-  for i in range(0, 20):
-      if floor(i*delta) == floor((i+1)*delta):
-          result.append(B[i-int(floor((i+1)*delta))])
-      else:
-          result.append(A[int(floor(i*delta))])
-  deltaC = (deltaA*deltaB)/(deltaA+deltaB)
-  return result, deltaC
-  
+def hash(A, deltaA, B, deltaB):
+    z = deltaB / (deltaA + deltaB)
+    C = []
+    for i in range(20):
+        j = floor(i * z)
+        if j == floor((i + 1) * z):
+            C.append(B[i - j])
+        else:
+            C.append(A[j])
+    return C, deltaA * deltaB / (deltaA + deltaB)
+
 def main():
-    print("A:", A[0:10], " deltaA:", deltaA)
-    print("B:", B[0:10], " deltaB:", deltaB)
-    hash_result1, delta_hash1 = hash(A, deltaA, B, deltaB)
-    hash_result2, delta_hash2 = hash(B, deltaB, A, deltaA)
-    print("Hash(A,B):", hash_result1[0:10], " deltaHash:", delta_hash1)
-    print("Hash(B,A):", hash_result2[0:10], " deltaHash:", delta_hash2)
+    print("A:", A[:10], "deltaA:", deltaA)
+    print("B:", B[:10], "deltaB:", deltaB)
+    C, deltaC = hash(A, deltaA, B, deltaB)
+    D, deltaD = hash(B, deltaB, A, deltaA)
+    print("Hash(A,B):", C[:10], "deltaHash:", deltaC)
+    print("Hash(B,A):", D[:10], "deltaHash:", deltaD)
 
 if __name__ == '__main__':
     main()
 ```
 
----
-
-**Efekt uruchomienia**
+**Wynik**
 
 ```
 $ python hash.py
@@ -53,125 +50,131 @@ Hash(A,B): ['a', 1, 'b', 2, 'c', 3, 'd', 4, 'e', 5] deltaHash: 1/4
 Hash(B,A): [1, 'a', 2, 'b', 3, 'c', 4, 'd', 5, 'e'] deltaHash: 1/4
 ```
 
-
-Kod po uruchomieniu przedstawi dane wejściowe A oraz B - oraz wyniki operacji A#B oraz B#A. Jak widać operacja przeplotu nie jest przemienna.
+Przeplot zaczyna się od rekordu prawego argumentu. Zamiana kolejności argumentów zachowuje interwał wyniku, ale zmienia kolejność rekordów. Przeplot nie jest więc przemienny.
 
 ### Operacja rozplątania
 
-Operacja rozplątania wymaga zaimplementowania dwóch komplementarnych operacji.
+Przy równych interwałach wystarczyłoby wybierać z przeplotu co drugi rekord. Zmieńmy teraz tylko `deltaB` na `Fraction(1)`. W przeplocie `C = A # B` po każdej literze występują dwie liczby. Pierwsze sześć liczb znajdziemy pod indeksami 1, 2, 4, 5, 7, 8, a pierwsze sześć liter pod indeksami 0, 3, 6, 9, 12, 15.
 
-**Kod źródłowy - even**
+Oba poniższe programy można uruchomić niezależnie. Każdy buduje ten sam przeplot i sprawdza, czy [rozplot](algebra-regularnych-serii-czasowych.md) odtwarza sześć pierwszych rekordów oraz interwał wybranej składowej.
+
+**Rozplot lewostronny (`&`, `Div`)**
+
+Aby odzyskać A, przekazujemy funkcji `Div` interwał B. Z niego i z interwału C obliczamy `deltaA`. Indeks w C wyznaczamy za pomocą sufitu.
 
 ```python
-# Operacja rozplątania (dehash) even.
 from fractions import Fraction
-from math import floor, ceil
+from math import ceil, floor
 
 A = range(1, 24)
 deltaA = Fraction(1, 2)
-B = list(map(chr, range(ord('a'), ord('z')+1)))
-deltaB = Fraction(1, 2)
+B = list("abcdefghijklmnopqrstuvwxyz")
+deltaB = Fraction(1)
 
-def hash(A: list, deltaA: Fraction, B: list, deltaB: Fraction):
-  result = []
-  delta = deltaB / (deltaA + deltaB)
-  for i in range(0, 20):
-      if floor(i*delta) == floor((i+1)*delta):
-          result.append(B[i-int(floor((i+1)*delta))])
-      else:
-          result.append(A[int(floor(i*delta))])
-  deltaC = (deltaA*deltaB)/(deltaA+deltaB)
-  return result, deltaC
+def hash(A, deltaA, B, deltaB):
+    z = deltaB / (deltaA + deltaB)
+    C = []
+    for i in range(20):
+        j = floor(i * z)
+        if j == floor((i + 1) * z):
+            C.append(B[i - j])
+        else:
+            C.append(A[j])
+    return C, deltaA * deltaB / (deltaA + deltaB)
 
-def dehasheven(C: list, deltaC: Fraction, deltaA: Fraction):
-
-  result = []
-  deltaB = deltaA*deltaC / (deltaA - deltaC)
-
-  for i in range(0, 6):
-      result.append(C[i+int(ceil((i+1)*deltaA/deltaB))])
-  return result, deltaB
+def Div(C, deltaC, deltaB):
+    if not 0 < deltaC < deltaB:
+        raise ValueError("Wymagane 0 < deltaC < deltaB")
+    deltaA = deltaC * deltaB / (deltaB - deltaC)
+    result = [C[i + ceil((i + 1) * deltaA / deltaB)] for i in range(6)]
+    return result, deltaA
 
 def main():
-    hash_result, delta_hash = hash(B, deltaB, A, deltaA)
-    print("Hash(A,B):", hash_result[0:10], " deltaHash:", delta_hash)
-    mod_result, delta_mod = dehasheven(hash_result, delta_hash, deltaA)
-    print("Mod(Hash):", mod_result[0:10], " deltaMod:", delta_mod)
+    C, deltaC = hash(A, deltaA, B, deltaB)
+    result, deltaDiv = Div(C, deltaC, deltaB)
+    print("Hash(A,B):", C[:10], "deltaHash:", deltaC)
+    print("Div(Hash):", result, "deltaDiv:", deltaDiv)
+    assert result == list(A[:6]) and deltaDiv == deltaA
 
 if __name__ == '__main__':
     main()
 ```
 
----
-
-**wynik - even**
+**Wynik**
 
 ```
-$ python dehash_even.py
-Hash(A,B): [1, 'a', 2, 'b', 3, 'c', 4, 'd', 5, 'e'] deltaHash: 1/4
-Mod(Hash): ['a', 'b', 'c', 'd', 'e', 'f'] deltaMod: 1/2
+$ python dehash_div.py
+Hash(A,B): ['a', 1, 2, 'b', 3, 4, 'c', 5, 6, 'd'] deltaHash: 1/3
+Div(Hash): [1, 2, 3, 4, 5, 6] deltaDiv: 1/2
 ```
 
----
+**Rozplot prawostronny (`%`, `Mod`)**
 
-**Kod źródłowy - odd**
+Aby odzyskać B, przekazujemy funkcji `Mod` interwał A. Tym razem obliczamy `deltaB`, a do wyznaczenia indeksu w C używamy podłogi.
 
 ```python
-# Operacja rozplątania (dehash) odd.
 from fractions import Fraction
-from math import floor, ceil
+from math import floor
 
 A = range(1, 24)
 deltaA = Fraction(1, 2)
-B = list(map(chr, range(ord('a'), ord('z')+1)))
-deltaB = Fraction(1, 2)
+B = list("abcdefghijklmnopqrstuvwxyz")
+deltaB = Fraction(1)
 
-def hash(A: list, deltaA: Fraction, B: list, deltaB: Fraction):
-  result = []
-  delta = deltaB / (deltaA + deltaB)
-  for i in range(0, 20):
-      if floor(i*delta) == floor((i+1)*delta):
-          result.append(B[i-int(floor((i+1)*delta))])
-      else:
-          result.append(A[int(floor(i*delta))])
-  deltaC = (deltaA*deltaB)/(deltaA+deltaB)
-  return result, deltaC
+def hash(A, deltaA, B, deltaB):
+    z = deltaB / (deltaA + deltaB)
+    C = []
+    for i in range(20):
+        j = floor(i * z)
+        if j == floor((i + 1) * z):
+            C.append(B[i - j])
+        else:
+            C.append(A[j])
+    return C, deltaA * deltaB / (deltaA + deltaB)
 
-def dehashodd(C: list, deltaC: Fraction, deltaB: Fraction):
-
-  result = []
-  deltaA = deltaB*deltaC / (deltaB - deltaC)
-
-  for i in range(0, 6):
-      result.append(C[i+int(i*deltaB/deltaA)])
-  return result, deltaA
+def Mod(C, deltaC, deltaA):
+    if not 0 < deltaC < deltaA:
+        raise ValueError("Wymagane 0 < deltaC < deltaA")
+    deltaB = deltaC * deltaA / (deltaA - deltaC)
+    result = [C[i + floor(i * deltaB / deltaA)] for i in range(6)]
+    return result, deltaB
 
 def main():
-    hash_result, delta_hash = hash(B, deltaB, A, deltaA)
-    print("Hash(A,B):", hash_result[0:10], " deltaHash:", delta_hash)
-    div_result, delta_div = dehashodd(hash_result, delta_hash, deltaB)    
-    print("Div(Hash):", div_result[0:10], " deltaDiv:", delta_div)
+    C, deltaC = hash(A, deltaA, B, deltaB)
+    result, deltaMod = Mod(C, deltaC, deltaA)
+    print("Hash(A,B):", C[:10], "deltaHash:", deltaC)
+    print("Mod(Hash):", result, "deltaMod:", deltaMod)
+    assert result == B[:6] and deltaMod == deltaB
 
 if __name__ == '__main__':
     main()
 ```
 
----
-
-**wynik - odd**
+**Wynik**
 
 ```
-$ python dehash_odd.py
-Hash(A,B): [1, 'a', 2, 'b', 3, 'c', 4, 'd', 5, 'e']  deltaHash: 1/4
-Div(Hash): [1, 2, 3, 4, 5, 6]  deltaDiv: 1/2
+$ python dehash_mod.py
+Hash(A,B): ['a', 1, 2, 'b', 3, 4, 'c', 5, 6, 'd'] deltaHash: 1/3
+Mod(Hash): ['a', 'b', 'c', 'd', 'e', 'f'] deltaMod: 1
 ```
 
+**Kiedy dostępny jest pierwszy rekord?**
 
-Tak zbudowany kod najpierw łączy dwa strumienie a następnie wyciąga dane źródłowe.
+Skrypty wyznaczają wartości i interwały. W planie rekord o indeksie \\(n\\) jest dostępny w chwili \\((n+1+W)\Delta\\), gdzie \\(\Delta\\) jest interwałem wyniku, a \\(W\\) jego [ogonem startowym](ogony-i-obserwowalnosc-operatorow.md#ogony-operatorów-fazowych) wyrażonym w slotach tego wyniku. Przyjmijmy, że oba źródła zaczynają się od indeksu 0 i mają zerowe ogony.
+
+W każdym z trzech przypadków `Div` odtwarza interwał A, a `Mod` interwał B. Ostatnie dwie kolumny podają chwile, w których otrzymujemy pierwszy rekord każdej składowej.
+
+| Interwały A i B [s] | Interwał C [s] | Ogony C, `Div`, `Mod` | Pierwszy wynik `Div` [s] | Pierwszy wynik `Mod` [s] |
+|---|---|---|---|---|
+| 1/2, 1/2 | 1/4 | 1, 1, 0 | 1 | 1/2 |
+| 1/2, 1 | 1/3 | 2, 2, 0 | 3/2 | 1 |
+| 1, 1/2 | 1/3 | 1, 1, 1 | 2 | 1 |
+
+W drugim wierszu `Mod` odczytuje literę `'a'` z pozycji 0 w C po (0 + 1 + 2)·⅓ s = 1 s. Liczba `1` zajmuje pozycję 1 w C i jest dostępna po (1 + 1 + 2)·⅓ s = 4/3 s. Strumień `Div` ma interwał ½ s, więc może wydać tę liczbę dopiero po 3/2 s. W dwóch wcześniejszych slotach nie emituje żadnego rekordu.
 
 ### Operacja sumy
 
-Sumowanie łączy dwa strumienie danych napływające z różną czestotliwością.
+Sumowanie łączy rekordy dwóch strumieni w rytmie szybszego z nich. W tym przykładzie każda litera występuje w dwóch kolejnych rekordach wyniku.
 
 **Kod źródłowy**
 
@@ -219,7 +222,7 @@ Sum: ['1a', '2a', '3b', '4b', '5c', '6c', '7d', '8d', '9e', '10e']  deltaSum: 1/
 
 ### Operacja różnicy
 
-Komplementarną operacją dla sumy jest operacja różnicy.
+Sprawdźmy, które rekordy sumy wybierze operacja różnicy dla każdego z dwóch interwałów wejściowych.
 
 **Kod źródłowy**
 
@@ -280,10 +283,6 @@ Funkcja `diff` przyjmuje interwał docelowy jako `deltaA`, a `deltaB` jest inter
 
 ### Kody źródłowe
 
-Historyczne skrypty modelu znajdują się w repozytorium projektu w katalogu `/examples/python-model/`. Poprawioną funkcję różnicy i jej konwencję interwałów przedstawiają listingi powyżej.
+W katalogu [`examples/python-model/`](https://github.com/michalwidera/retractordb/tree/master/examples/python-model) znajdują się historyczne wersje skryptów. Aby odtworzyć podane wyniki rozplotu i różnicy, zapisz kod z powyższych przykładów w plikach o nazwach podanych przy poleceniach uruchomienia.
 
-Implementacja w języku javascript możliwa do przetestowania bezpośrednio na stonie:
-
-[https://retractordb.com/assets/interlace.html](https://retractordb.com/assets/interlace.html)
-
-[https://retractordb.com/assets/sum.html](https://retractordb.com/assets/sum.html)
+W przeglądarce można też wypróbować [przeplot](https://retractordb.com/assets/interlace.html) i [sumę](https://retractordb.com/assets/sum.html) w języku JavaScript.
