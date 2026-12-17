@@ -386,14 +386,18 @@ jobs:
                       raise ValueError(f'Include outside repository: {m.group(1)}')
                   if not include_path.is_file():
                       raise FileNotFoundError(f'Included file not found: {include_path}')
-                  return include_path.read_text()
-              return re.sub(r'\{\{#include\s+([^}\s]+)\s*\}\}', replace_include, text)
-          def render_mermaid(m):
+                  content = include_path.read_text()
+                  trailing_nl = m.group(2) or ''
+                  if trailing_nl and content.endswith('\n'):
+                      return content
+                  return content + trailing_nl
+              return re.sub(r'\{\{#include\s+([^}\s]+)\s*\}\}(\r?\n)?', replace_include, text)
+          def render_mermaid(content):
               mermaid_n[0] += 1
               idx = mermaid_n[0]
               mmd = f'{MERMAID_DIR}/d{idx}.mmd'
               png = f'{MERMAID_DIR}/d{idx}.png'
-              content = m.group(1).strip()
+              content = content.strip()
               Path(mmd).write_text(content)
               rendered = subprocess.run(
                   ['mmdc', '-i', mmd, '-o', png, '-p', '/tmp/puppeteer.json'],
@@ -413,6 +417,17 @@ jobs:
               if pdfh:
                   attrs.append(f'height={pdfh.group(1)}')
               return f'![Diagram]({png}){{{" ".join(attrs)}}}\n'
+          def render_mermaid_blocks(text):
+              out = []
+              for is_fence, chunk in iter_fence_segments(text):
+                  if is_fence:
+                      lines = chunk.splitlines(keepends=True)
+                      if len(lines) >= 2 and re.match(r'^ {0,3}(`{3,}|~{3,})[ \t]*mermaid[ \t]*$', lines[0].rstrip('\r\n')):
+                          nl = '\n' if lines[-1].endswith('\n') else ''
+                          out.append(render_mermaid(''.join(lines[1:-1])) + nl)
+                          continue
+                  out.append(chunk)
+              return ''.join(out)
           def fix_figure(m, d):
               src_m = re.search(r'src="([^"]+)"', m.group(0))
               if not src_m:
@@ -442,12 +457,20 @@ jobs:
                   attrs.append(f'height={hm.group(1)}')
               wattr = f'{{{" ".join(attrs)}}}' if attrs else ''
               return f'![{cap}]({src}){wattr}\n'
+          def transform_outside_fences(text, fn):
+              return ''.join(
+                  chunk if is_fence else fn(chunk)
+                  for is_fence, chunk in iter_fence_segments(text)
+              )
           def demote_headings(text, levels):
               if levels == 0:
                   return text
               def replace(m):
-                  return '#' * min(len(m.group(1)) + levels, 6) + m.group(2)
-              return re.sub(r'^(#+)( )', replace, text, flags=re.MULTILINE)
+                  return m.group(1) + '#' * min(len(m.group(2)) + levels, 6) + m.group(3)
+              return transform_outside_fences(
+                  text,
+                  lambda chunk: re.sub(r'^( {0,3})(#{1,6})([ \t]|$)', replace, chunk, flags=re.MULTILINE)
+              )
           def iter_fence_segments(text):
               in_fence = False
               fence_char = ''
@@ -793,16 +816,28 @@ jobs:
               d = (REPO_DIR / rel_path).parent.resolve()
               text = (REPO_DIR / rel_path).read_text()
               text = expand_includes(text, d)
-              text = re.sub(r'<div class="no-print">.*?</div>', '', text, flags=re.DOTALL)
-              text = text.replace('✔', '$\\checkmark$')
-              text = re.sub(r'```mermaid\n(.*?)```', render_mermaid, text, flags=re.DOTALL)
-              text = re.sub(r'<figure>.*?</figure>', lambda m, d=d: fix_figure(m, d), text, flags=re.DOTALL)
+              text = transform_outside_fences(
+                  text,
+                  lambda chunk: re.sub(r'<div class="no-print">.*?</div>', '', chunk, flags=re.DOTALL)
+              )
+              text = render_mermaid_blocks(text)
+              text = transform_outside_fences(
+                  text,
+                  lambda chunk: transform_outside_code_spans(chunk, lambda s: s.replace('✔', '$\\checkmark$'))
+              )
+              text = transform_outside_fences(
+                  text,
+                  lambda chunk: re.sub(r'<figure>.*?</figure>', lambda m, d=d: fix_figure(m, d), chunk, flags=re.DOTALL)
+              )
               def fix_img(m, d=d):
                   alt, src = m.group(1), m.group(2)
                   if src.startswith(('http://', 'https://', '/')):
                       return m.group(0)
                   return f'![{alt}]({(d / src).resolve()})'
-              text = re.sub(r'!\[([^\]]*)\]\(([^)\s]+)\)', fix_img, text)
+              text = transform_outside_fences(
+                  text,
+                  lambda chunk: re.sub(r'!\[([^\]]*)\]\(([^)\s]+)\)', fix_img, chunk)
+              )
               text = index_page_anchors(rel_path, f'p{page_idx:02d}', text, used_ids, page_anchor, anchor_map)
               prepared_pages.append((rel_path, level, text))
           parts = []
@@ -813,10 +848,13 @@ jobs:
           combined = '\n\n'.join(parts)
           # Lift _Rys. N. Caption_ from after any image (mermaid or Markdown) into alt text so pandoc renders
           # a proper figure caption kept on the same page as the image (float H)
-          combined = re.sub(
-              r'!\[[^\]]*\]\(([^)]+)\)(\{[^}]*\})?\n+_(Rys\.[^_\n]+)_',
-              lambda m: f'![{m.group(3)}]({m.group(1)}){m.group(2) or ""}',
-              combined
+          combined = transform_outside_fences(
+              combined,
+              lambda chunk: re.sub(
+                  r'!\[[^\]]*\]\(([^)]+)\)(\{[^}]*\})?\n+_(Rys\.[^_\n]+)_',
+                  lambda m: f'![{m.group(3)}]({m.group(1)}){m.group(2) or ""}',
+                  chunk
+              )
           )
           Path('/tmp/combined.md').write_text(combined)
           PYEOF
@@ -857,6 +895,10 @@ jobs:
         run: |
           pandoc /tmp/combined.md \
             --from markdown+tex_math_double_backslash \
+            --syntax-definition=syntaxes/rql.xml \
+            --syntax-definition=syntaxes/desc.xml \
+            --syntax-definition=syntaxes/rasm.xml \
+            --mathml \
             --lua-filter /tmp/codeblock.lua \
             --lua-filter /tmp/callouts.lua \
             --lua-filter /tmp/fix_math.lua \
