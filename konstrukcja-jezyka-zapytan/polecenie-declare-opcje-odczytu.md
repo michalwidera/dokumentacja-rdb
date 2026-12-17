@@ -10,13 +10,13 @@ DECLARE pole typ STREAM nazwa, szybkość BINFILE | TEXTFILE źródło
     [HOLD]
 ```
 
-Dyrektywy są niezależne i można je łączyć w dowolny sposób, z jednym wyjątkiem: `LOOP` i `ONESHOT` wykluczają się. Dotyczą plików odtwarzanych (`BINFILE`, `TEXTFILE`). Źródło żywe `DEVICE` przyjmuje z nich tylko `ONESHOT`, w znaczeniu opisanym niżej - patrz [macierz](#macierz-opcji-i-rodzajów-źródeł) na końcu rozdziału. Termin odczytu `DEVICE` ustala osobna klauzula `TIMEOUT`, opisana w rozdziale [Polecenie DECLARE](polecenie-declare.md#odczyt-źródła-device-i-timeout).
+Dyrektywy są niezależne i można je łączyć w pokazanej wyżej kolejności, z jednym wyjątkiem: `LOOP` i `ONESHOT` wykluczają się. Dotyczą plików odtwarzanych (`BINFILE`, `TEXTFILE`). Źródło żywe `DEVICE` przyjmuje z nich tylko `ONESHOT`, w znaczeniu opisanym niżej - patrz [macierz](#macierz-opcji-i-rodzajów-źródeł) na końcu rozdziału. Termin odczytu `DEVICE` ustala osobna klauzula `TIMEOUT`, opisana w rozdziale [Polecenie DECLARE](polecenie-declare.md#odczyt-źródła-device-i-timeout).
 
 ## ONESHOT
 
-Bez `ONESHOT` plik czytany jest w nieskończonej pętli - po osiągnięciu końca pliku pozycja odczytu wraca na początek. `ONESHOT` wyłącza pętlę: plik czytany jest dokładnie raz, a po jego wyczerpaniu strumień zwraca rekordy ze wszystkimi polami `NULL`. Bajty takiego rekordu są wyzerowane, ale znaczniki null odróżniają brak danych od wartości zero. Wyczerpanie pliku nie kończy procesu ani nie usuwa pliku.
+Bez `ONESHOT` (i bez `--until-eof`) plik czytany jest w nieskończonej pętli - po osiągnięciu końca pliku pozycja odczytu wraca na początek. `ONESHOT` wyłącza pętlę: plik czytany jest dokładnie raz, a po jego wyczerpaniu strumień zwraca rekordy ze wszystkimi polami `NULL`. Bajty takiego rekordu są wyzerowane, ale znaczniki null odróżniają brak danych od wartości zero. Bez `--until-eof` wyczerpanie pliku nie kończy procesu ani nie usuwa pliku.
 
-Pusty `TEXTFILE` w trybie zapętlonym nie dostarcza rekordu także po przewinięciu. Akcesor już przy pierwszym odczycie zwraca `EIO` z wyzerowanymi bajtami i wszystkimi polami `NULL`; nie oznacza źródła jako wyczerpanego. Serwis traktuje ten brak danych jako rekord `NULL`, a nie koniec pliku `ONESHOT`. Przy odczycie bez zapętlania brakujące tokeny ostatniego rekordu stają się `NULL`, a odczytane pola zachowują wartości. Te przypadki sprawdza `ut_facctxtsrc`.
+Pusty `TEXTFILE` w trybie zapętlonym nie dostarcza rekordu także po przewinięciu. Akcesor już przy pierwszym odczycie zwraca `EIO` z wyzerowanymi bajtami i wszystkimi polami `NULL`; nie oznacza źródła jako wyczerpanego. Serwis traktuje ten brak danych jako rekord `NULL`, a nie koniec pliku `ONESHOT`. Z `ONESHOT` (także z `--until-eof` bez `LOOP`) pusty `TEXTFILE` już przy pierwszym odczycie ustawia wyczerpanie z rekordem `NULL` i zwraca `EXIT_SUCCESS` (z `-u` kończy przebieg po pierwszym slocie). Przy odczycie bez zapętlania brakujące tokeny ostatniego rekordu stają się `NULL`, a odczytane pola zachowują wartości. Te przypadki sprawdza `ut_facctxtsrc`.
 
 Przy błędzie odczytu obsługiwanym rekordem `NULL` bufor `SourceBuffer` zapisuje ostrzeżenie `Read failure from declared source` tylko przy pierwszym takim błędzie danego źródła. Kolejne takty nie powtarzają wpisu. Ostrzeżenie ma poziom `WARN`, wyłączony podczas kompilacji `Release`; regułę sprawdza `ut_sourceBuffer`.
 
@@ -45,7 +45,7 @@ DECLARE MLII INT, V1 INT STREAM ecg, 1/360 BFILE 'rec205'
 DECLARE bp_coef INT[25] STREAM bpf, 1 TFILE 'bp_coef.txt' LOOP
 ```
 
-Zastosowanie: stałe zapisane w pliku, np. jednorekordowe współczynniki filtru. Bez `LOOP` przebieg `xretractor -u` takiego planu kończy się po pierwszym okresie strumienia współczynników (tu po 1 s), a nie na końcu sygnału. Z `LOOP` współczynniki są odczytywane od nowa, a przebieg kończy się po wyczerpaniu nagrania `rec205`. Gdy wszystkie deklaracje planu mają `LOOP`, `-u` nie ma czego wyczerpać i przebieg trwa do limitu `-m`.
+Zastosowanie: stałe zapisane w pliku, np. jednorekordowe współczynniki filtru. Bez `LOOP` przebieg `xretractor -u` takiego planu kończy się po pierwszym okresie strumienia współczynników (tu po 1 s), a nie na końcu sygnału. Z `LOOP` współczynniki są odczytywane od nowa, a przebieg kończy się po wyczerpaniu nagrania `rec205`. Gdy wszystkie deklaracje planu mają `LOOP`, `-u` nie ma czego wyczerpać i przebieg trwa do limitu `-m`, zatrzymania przez operatora (klawisz bez `-k` lub sygnał) albo do horyzontu osi czasu.
 
 Ta sama reguła obowiązuje w deklaracji dodanej zapytaniem Ad Hoc do serwisu uruchomionego z `--until-eof` oraz w silniku osadzonym w Pythonie, gdy plan skompilowano z `until_eof=True` (wartość domyślna `compile()`, patrz [API Python i Jupyter](../zalaczniki/python-jupyter-api.md)).
 
@@ -92,4 +92,4 @@ Zastosowanie: zachowanie początku nagrania do chwili pierwszego zapotrzebowania
 
 `DEVICE` z `DISPOSABLE` albo `HOLD` jest błędem kompilacji z nazwą strumienia i opcji, np. `DECLARE s: DEVICE does not take HOLD`; `LOOP` ma własny komunikat, podany w punkcie [LOOP](#loop). Powody: wstrzymanie odczytu nie zatrzymuje producenta, tylko gromadzi zaległość, a `DISPOSABLE` usuwałby ścieżkę urządzenia albo FIFO, której cykl życia nie należy do czytnika. `ONESHOT` przy `DEVICE` nie przewija pliku, tylko wyznacza koniec danych - patrz [ONESHOT](#oneshot).
 
-Przestarzała forma `FILE` rozstrzygnięta jako `DEVICE` (ścieżka `/dev/...`) zachowuje się tak samo: odrzuca `DISPOSABLE` i `HOLD`, a `ONESHOT` przyjmuje - patrz [Forma przestarzała FILE](polecenie-declare.md#forma-przestarzała-file).
+Przestarzała forma `FILE` rozstrzygnięta jako `DEVICE` (ścieżka `/dev/...`) zachowuje się tak samo: odrzuca `DISPOSABLE`, `LOOP` i `HOLD`, a `ONESHOT` przyjmuje - patrz [Forma przestarzała FILE](polecenie-declare.md#forma-przestarzała-file).

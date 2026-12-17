@@ -45,7 +45,7 @@ Oczekiwany wynik:
 { dst_0:160 }
 ```
 
-`-u` zatrzymuje przetwarzanie po EOF; `-k` pomija oczekiwanie na klawisz przy zakończeniu. Bez `-u` źródło może zawijać się, a proces wymaga zatrzymania. Interwał `1/2` oznacza jedną próbkę co pół sekundy. Przy ponowieniu całego przykładu `mktemp` tworzy nowy katalog, dzięki czemu wyniki poprzedniego przebiegu pozostają oddzielne.
+`-u` (`--until-eof`) wymusza jednorazowy odczyt (`ONESHOT`) na deklarowanych źródłach bez `LOOP` (tu na jedynym źródle `src`) i zatrzymuje przetwarzanie po wyczerpaniu pierwszego z nich; źródła z `LOOP` nadal się zawijają (patrz [Opcje odczytu](../konstrukcja-jezyka-zapytan/polecenie-declare-opcje-odczytu.md#loop) oraz [tryb wsadowy `xretractor`](../zalaczniki/opcje-wywolania/xretractor.md#przetwarzanie-wsadowe-bez-zegara)). `-k` (`--noanykey`) wyłącza przerywanie pętli dowolnym klawiszem z terminala, chroniąc przebieg bez limitu `-m` przed przypadkowym zatrzymaniem. Bez `-u` źródło plikowe bez jawnego `ONESHOT` zawija się po końcu pliku, a z jawnym `ONESHOT` zwraca po EOF rekordy `NULL` bez kończenia procesu - w obu przypadkach przebieg wymaga zatrzymania albo limitu `-m`. Interwał `1/2` oznacza jedną próbkę co pół sekundy. Przy ponowieniu całego przykładu `mktemp` tworzy nowy katalog, dzięki czemu wyniki poprzedniego przebiegu pozostają oddzielne.
 
 `size` potwierdza liczbę rekordów i rozmiar rekordu, a `list 8` pokazuje ich wartości w kolejności zapisu. Nazwę pola `dst_0` nadał kompilator wyrażeniu `a*2`. Plik `results/dst` zawiera dane binarne; `results/dst.desc` opisuje pole typu `INTEGER`. Do interpretacji danych używaj `xtrdb` lub [offline Storage](../zalaczniki/python-jupyter-api.md), które odczytują deskryptor i metadane.
 

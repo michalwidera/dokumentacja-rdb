@@ -61,7 +61,7 @@ Osiem rekordów daje osiem slotów i czas logiczny 4 przy interwale 1/2. `Record
 | `Engine(storage_dir="", lock_dir="", config="")` | Własna instancja i Memory Store; domyślnie prywatny katalog tymczasowy |
 | `compile(rql, until_eof=True)` | Zamyka poprzedni plan, parsuje, kompiluje i tworzy nowy model |
 | `step()` | Zwraca indeks wykonanego slotu od 0 albo `None` po końcu wejścia |
-| `run(slots=None)` | Zwraca liczbę slotów wykonanych w tym wywołaniu; bez budżetu liczy do EOF |
+| `run(slots=None)` | Zwraca liczbę slotów wykonanych w tym wywołaniu; bez budżetu liczy do EOF (gdy `until_eof=True` i plan ma źródło bez `LOOP`) |
 | `has_plan`, `failed`, `end_of_input` | Stan planu, zatrzaśnięta awaria slotu oraz koniec wejścia |
 | `slots_done`, `time` | Łączna liczba wykonanych slotów i dokładny czas logiczny `Fraction` |
 | `storage_dir` | Efektywny katalog planu; bez planu katalog domyślny |
@@ -71,7 +71,7 @@ Osiem rekordów daje osiem slotów i czas logiczny 4 przy interwale 1/2. `Record
 | `rows(stream, first=None, count=None)` | Iterator kopii rekordów; domyślnie od najstarszego zachowanego |
 | `close()`, `with Engine() as engine` | Zamyka plan i zwalnia jego zasoby; zwykłe zamknięcie jest idempotentne |
 
-Domyślne `until_eof=True` zatrzymuje plan po slocie, w którym pierwsze deklarowane źródło się wyczerpało. `until_eof=False` pozwala źródłom zawijać się po EOF. Deklaracja z [`LOOP`](../konstrukcja-jezyka-zapytan/polecenie-declare-opcje-odczytu.md#loop) zawija się także przy `until_eof=True` i nie kończy planu. Plan bez kończącego się wejścia wymaga budżetu, np. `run(slots=8)`, albo przerwania. Nie utożsamiaj slotu z liczbą rekordów każdego strumienia: plan może mieć różne interwały i opóźnione początki.
+Domyślne `until_eof=True` wymusza `ONESHOT` wyłącznie na deklarowanych źródłach bez `LOOP` i zatrzymuje plan po slocie, w którym pierwsze z nich się wyczerpało (`end_of_input` staje się `True`, a kolejne `step()` zwraca `None`). Deklaracja z [`LOOP`](../konstrukcja-jezyka-zapytan/polecenie-declare-opcje-odczytu.md#loop) zawija się także przy `until_eof=True` i nigdy nie kończy planu; jeśli wszystkie deklarowane źródła planu mają `LOOP`, `until_eof=True` nie ma czego wyczerpać i plan wymaga budżetu, np. `run(slots=8)`, przerwania albo osiągnięcia horyzontu czasu. Przy `until_eof=False` źródła bez `ONESHOT` zawijają się po EOF, a jawne `ONESHOT` nadal działa (po końcu pliku daje rekordy `None`/`NULL`), lecz w obu przypadkach koniec pliku nie ustawia `end_of_input` i nie kończy `run()`. (Źródła `DEVICE` są w `Engine.compile()` odrzucane jako `CompileError`.) Nie utożsamiaj slotu z liczbą rekordów każdego strumienia: plan może mieć różne interwały i opóźnione początki.
 
 Nieudana rekompilacja również zamyka poprzedni plan; odmowa nie przywraca go. Po K2/K3 można poprawić żądanie i kompilować ponownie. Awaria podczas slotu ustawia `failed`; kolejne `step()` powtarza klasę awarii do rekompilacji. Dotychczasowe wyniki mogą pozostać czytelne po K4. K1 dodatkowo skazuje moduł do restartu interpretera.
 

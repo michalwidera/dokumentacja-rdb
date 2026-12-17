@@ -7,23 +7,23 @@ DECLARE a BYTE, b BYTE STREAM A, 1 TEXTFILE 'data3.txt'
 SELECT * STREAM str3 FROM A@(1,1)
 ```
 
-Oraz  przygotujmy plik data3.txt o następującej zawartości:
+Oraz przygotujmy plik `data3.txt`:
 
-```
-$ seq 0 9 | paste - -
+```bash
+seq 0 9 | paste - - > data3.txt
 ```
 
-```
+Powstanie pięć wierszy z parami liczb rozdzielonymi białym znakiem (tabulacją):
+
+```text
 0       1
 2       3
 4       5
 6       7
 8       9
-
-
 ```
 
-Ostatnia, pusta linia jest istotna i znacząca. Po uruchomieniu xretractor qplan3.rql a w drugim oknie xqry -s str3 ujrzymy coś zbliżonego:
+Źródło `TEXTFILE` czyta kolejne tokeny rozdzielone białymi znakami i w domyślnym trybie zapętlonym wraca po końcu pliku na jego początek niezależnie od końcowych znaków nowej linii – pusty wiersz na końcu pliku nie jest wymagany (wejścia bez końcowego `LF`, z jednym i z dwoma `LF` dają w `str3` ten sam ciąg bajtów; przy `-f -m 24` powstają identyczne 22 bajty: `0, 1, …, 9, 0, 1, …, 9, 0, 1`). Po uruchomieniu `xretractor qplan3.rql`, a w drugim oknie `xqry --null -s str3`, ujrzymy coś zbliżonego (pierwsza wyświetlona wartość zależy od chwili podłączenia klienta):
 
 ```
 $ xqry --null -s str3
@@ -57,7 +57,7 @@ Skoro mamy już w systemie strumień danych str3 zwracający sekwencyjne liczby 
 SELECT * STREAM str4 FROM str3@(2,2)
 ```
 
-Po uruchomieniu nie ujrzymy jednak oczekiwanej źródłowej postaci pliku dane3.txt. Pojawi się natomiast coś podobnego:
+Po uruchomieniu nie ujrzymy jednak oczekiwanej źródłowej postaci pliku `data3.txt`. Pojawi się natomiast coś podobnego:
 
 ```
 $ xqry --null -s str4
