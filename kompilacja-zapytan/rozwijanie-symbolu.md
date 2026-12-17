@@ -1,8 +1,8 @@
 # Rozwijanie symbolu \*
 
-Każdy, który pisał w języku SQL poznał magiczny znak \* w tym języku. Wywołanie polecenia SELECT z tym argumentem rozwinie listę argumentów w oparciu o schematy tabel powstałych w wyniku złączeń relacyjnych. Coś podobnego chciałem osiągnąć w języku RQL.
+W SQL zapis `SELECT *` rozwija listę pól na podstawie schematu wyniku. Podobnie działa `*` w RQL. Pokażę to na przykładzie sumy dwóch strumieni.
 
-Przykład używa kanonicznych deklaracji z całego rozdziału:
+Zapiszmy w `query.rql` przykład z deklaracjami używanymi w całym rozdziale.
 
 ```rql
 DECLARE a BYTE, b INTEGER STREAM core0, 0.1 TEXTFILE 'sensor_a.txt'
@@ -12,7 +12,7 @@ SELECT *         STREAM merged FROM core0 + core1
 SELECT merged[2] STREAM result FROM merged
 ```
 
-Skompilujmy i zobaczmy efekt:
+Skompilujmy zapytanie i porównajmy schematy wejść ze schematem wyniku.
 
 ```bash
 $ xretractor -c query.rql
@@ -22,6 +22,10 @@ $ xretractor -c query.rql
 {{#include ../regen/out/wildcard.txt}}
 ```
 
-Symbol `*` zamienił się w cztery pola: `core0_0`, `core0_1`, `core1_2`, `core1_3`. Konwencja nazewnictwa: nazwa strumienia źródłowego + absolutna pozycja w schemacie wynikowym. Typy pól decydują o kolejności - `core0` wnosi BYTE i INTEGER na pozycje 0 i 1, `core1` wnosi INTEGER i FLOAT na pozycje 2 i 3. Odwołując się przez `merged[2]` w zapytaniu `result` dostajemy pole typu INTEGER - trzecie w kolejności, pierwsze z `core1`.
+Dla `core0 + core1` kompilator rozwija `*` do czterech pól w kolejności argumentów sumy. Najpierw kopiuje pola `core0` (`BYTE` i `INTEGER`), potem pola `core1` (`INTEGER` i `FLOAT`). Nazwa łączy nazwę źródła z pozycją w schemacie wynikowym, liczoną od zera. Powstają więc `core0_0`, `core0_1`, `core1_2` i `core1_3`. Zapytanie `result` odczytuje przez `merged[2]` pierwsze pole `core1` typu `INTEGER`.
 
-> **_NOTE:_** Opisana funkcjonalność ma pokrycie w teście: `Pattern3` opisanym w załączniku pt. [Testy Integracyjne](../zalaczniki/testy-integracyjne.md).
+Zmieńmy wyłącznie kolejność argumentów na `core1 + core0`. Teraz `merged[2]` odczytuje pierwsze pole `core0` typu `BYTE`. Typ pola wynika z jego położenia w scalonym schemacie.
+
+> **ℹ️ Info**
+>
+> Scenariusz `Pattern3` sprawdza rozwinięcie `SELECT *` dla jednego źródła z plikiem wynikowym i retencją. Zobacz [Testy integracyjne](../zalaczniki/testy-integracyjne.md).

@@ -24,7 +24,7 @@ W obszarze załączników znalazły się dokumenty, które nie są związane bez
   - **Vim** - pliki `scripts/.vim/syntax/rql.vim` i `scripts/.vim/ftdetect/rql.vim` w repozytorium `retractordb` (dla `.rql`), instalowane przez `scripts/buildrdb.sh vimsyntax`, cel CMake `vimconf` lub ręcznie do `~/.vim/`,
   - **bat / batcat** - definicja `scripts/sublime/retractorql.sublime-syntax` w repozytorium `retractordb` (format Sublime Text 3 dla `.rql` i `.desc`), instalowana przez `scripts/buildrdb.sh batsyntax` lub ręcznie.
 
-  Wszystkie trzy środowiska podświetlają polecenia RQL (`SELECT`, `DECLARE`, `RULE`, `LET`, `VAR`, `SET`, …), odwołania `?NAZWA`, dyrektywy (`STORAGE`, `SUBSTRAT`, `ROTATION`), typy danych (w tym `RATIONAL`), funkcje skalarne, agregatory, komentarze, literały łańcuchowe i wartości liczbowe; rozszerzenie VS Code obejmuje ponadto skróty i opcje wydania 0.1.15 (`LOOP`, `BFILE`, `TFILE`, `INT`), a definicje dla Vima i `bat` wymagają osobnej aktualizacji o te tokeny. Rozdział porównuje też definicje używane w tej książce (HTML i PDF).
+  Wszystkie trzy środowiska podświetlają polecenia RQL (`SELECT`, `DECLARE`, `RULE`, `LET`, `VAR`, `SET`, …), odwołania `?NAZWA`, dyrektywy (`STORAGE`, `SUBSTRAT`, `ROTATION`), typy danych (w tym `RATIONAL`), funkcje skalarne, agregatory, komentarze, literały łańcuchowe i wartości liczbowe; rozszerzenie VS Code obejmuje ponadto skróty i opcje wydania 0.1.15 (`LOOP`, `BFILE`, `TFILE`, `INT`), a definicje dla Vima i `bat` wymagają osobnej aktualizacji o te tokeny. Rozdział porównuje też definicje używane w tej książce (HTML, PDF i EPUB).
 
 - **[Opcje wywołania](opcje-wywolania/)**
 

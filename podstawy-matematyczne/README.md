@@ -77,13 +77,13 @@ Sekwencje te dokonują podziału zbioru ℕ wtedy i tylko wtedy gdy następując
 \alpha ^{\prime }+\beta ^{\prime }=0
 \\]
 
-<p align="center">i</p>
+<p style="text-align: center">i</p>
 
 \\[
 k\alpha +\alpha ^{\prime }\not\in \mathbb{Z}
 \\]
 
-<p align="center">dla</p>
+<p style="text-align: center">dla</p>
 
 \\[
 2\leq k\in \mathbb{N}
@@ -95,7 +95,7 @@ k\alpha +\alpha ^{\prime }\not\in \mathbb{Z}
 \frac{1}{q}\leq \alpha +\alpha ^{\prime }
 \\]
 
-<p align="center">i</p>
+<p style="text-align: center">i</p>
 
 \\[
 \left\lceil q\alpha ^{\prime }\right\rceil +\left\lceil q\beta ^{\prime}\right\rceil =1

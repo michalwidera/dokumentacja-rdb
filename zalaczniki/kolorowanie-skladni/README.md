@@ -5,7 +5,7 @@ Pliki zapytań RetractorDB mają rozszerzenie `.rql`, a pliki deskryptorów stru
 - **Visual Studio Code** - oficjalne rozszerzenie [**RetractorDB RQL**](https://marketplace.visualstudio.com/items?itemName=MichalWidera.rql) (`MichalWidera.rql` w Visual Studio Marketplace, kod źródłowy w osobnym repozytorium [`michalwidera/rql-vscode`](https://github.com/michalwidera/rql-vscode)), obsługujące pliki `.rql` i `.desc` oraz opcjonalny podgląd planu zapytania przez [`rql2svg`](../opcje-wywolania/rql2svg.md),
 - **Vim** oraz **`bat` / `batcat`** - katalog `scripts/` głównego repozytorium `retractordb` (`scripts/.vim/` dla Vima i plików `.rql`, `scripts/sublime/retractorql.sublime-syntax` dla `bat`/`batcat` i plików `.rql` oraz `.desc`).
 
-Dodatkowo sama dokumentacja korzysta z osobnych definicji podświetlania RQL dla wersji HTML i PDF w repozytorium książki; ich porównanie z narzędziami edytorskimi znajduje się na końcu rozdziału.
+Dodatkowo sama dokumentacja korzysta z osobnych definicji podświetlania RQL dla wersji HTML, PDF i EPUB w repozytorium książki; ich porównanie z narzędziami edytorskimi znajduje się na końcu rozdziału.
 
 ## Visual Studio Code
 
@@ -143,7 +143,7 @@ Poniższa tabela odpowiada bieżącej definicji `scripts/.vim/syntax/rql.vim` (r
 | `Keyword` (`rqlKey`) | `SELECT`, `DECLARE`, `STREAM`, `FROM`, `BINFILE`, `TEXTFILE`, `DEVICE`, `FILE`, `RULE`, `ON`, `WHEN`, `DO`, `DUMP`, `TO`, `SYSTEM`, `DISPOSABLE`, `ONESHOT`, `HOLD`, `TIMEOUT`, `RETENTION`, `VOLATILE`, `PERSISTENT`, `LET`, `VAR`, `SET` |
 | `PreProc` (`rqlDirective`) | `STORAGE`, `ROTATION`, `SUBSTRAT` |
 | `Identifier` (`rqlNamedValue`) | nazwa po `LET` i `VAR` (np. `LIM`, `THR`) oraz odwołania `?NAZWA` (np. `?LIM`, `?THR`) |
-| `Operator` (`rqlLogic`, `rqlOperator`) | `AND`, `OR`, `NOT` oraz operatory znakowe (`:`, `=`, `<`, `>`, `!`, `#`, `&`, `%`, `@`, `+`, `$`, `*`, `/`, `~`, `^`, `|`, `-`) |
+| `Operator` (`rqlLogic`, `rqlOperator`) | `AND`, `OR`, `NOT` oraz operatory znakowe (`:`, `=`, `<`, `>`, `!`, `#`, `&`, `%`, `@`, `+`, `$`, `*`, `/`, `~`, `^`, `\|`, `-`) |
 | `Constant` (`rqlProfile`) | `MEMORY`, `DEFAULT`, `DIRECT`, `POSIX`, `POSIXSHD`, `GENERIC` |
 | `Type` (`rqlType`) | `INTEGER`, `FLOAT`, `BYTE`, `CHAR`, `UINT`, `STRING`, `DOUBLE`, `RATIONAL` (wielkimi literami lub z wielką pierwszą literą, np. `Integer`, `Rational`) |
 | `Function` (`rqlAggregate`, `rqlFunction`) | agregatory `MIN`, `MAX`, `AVG`, `SUMC` oraz 21 funkcji skalarnych z `src/include/rqlFunctions.hpp` z aliasami `int`, `float`, `real`, `str` przed `(` (np. `Sqrt(...)`, `Abs(...)`, `Length(...)`, `null2zero(...)`; `Float(...)` i `FLOAT(...)` pozostają w grupie `Type`) |
@@ -272,9 +272,9 @@ Wywołanie `bat query.rql` (lub `batcat query.rql`) wyświetla plik z numeracją
 
 ***
 
-## Porównanie definicji (edytory, HTML i PDF)
+## Porównanie definicji (edytory, HTML, PDF i EPUB)
 
-Sama dokumentacja podświetla bloki `rql` dwiema własnymi definicjami z repozytorium `dokumentacja-rdb`: skryptem `rql-highlight.js` dla `highlight.js` w mdBook (HTML) oraz definicją KDE Skylighting `syntaxes/rql.xml` przekazywaną do Pandoca w eksporcie PDF (`.github/workflows/deploy.yml`). Obie definicje książkowe są utrzymywane w pełnej zgodności tokenowej z bieżącą gramatyką `RQL.g4` i listą funkcji `rqlFunctions.hpp`. W osobnym eksporcie EPUB skrypt publikacji nie przekazuje jeszcze flag `--syntax-definition`, więc bloki RQL pozostają tam bez kolorowania (osobne zadanie eksportu).
+W wersji HTML książki skrypt `rql-highlight.js` rejestruje język RQL w `highlight.js` używanym przez mdBook. Przy eksporcie do PDF i EPUB skrypt `.github/workflows/deploy.yml` przekazuje Pandocowi definicję Skylighting `syntaxes/rql.xml` przez `--syntax-definition`. Obie definicje w repozytorium `dokumentacja-rdb` opierają się na gramatyce `RQL.g4` i liście funkcji `rqlFunctions.hpp`.
 
 | Środowisko i źródło | Rozszerzenia | `LET`/`VAR`/`SET`, `?NAZWA`, `RATIONAL` | `LOOP`, `BFILE`, `TFILE`, `INT` | Liczby `1/2` i `1E5` | Cechy szczególne |
 | --- | --- | --- | --- | --- | --- |
@@ -282,4 +282,4 @@ Sama dokumentacja podświetla bloki `rql` dwiema własnymi definicjami z repozyt
 | Vim (`retractordb/scripts/.vim/`, `3802afbb`) | `.rql` | Tak (`rqlNamedValue` → `Identifier`, `RATIONAL` → `Type`) | Brak (do osobnej aktualizacji w `retractordb`) | `1/2` i `1E5` jako `Number` (`1e5` bez podświetlenia) | `syn case match`; `Float(`/`FLOAT(` w `Type`, `INT(` trafia tymczasowo do `Function` |
 | `bat`/`batcat` (`retractordb/scripts/sublime/`, `3802afbb`) | `.rql`, `.desc` | Tak (`variable.other.rql`, `storage.type.rql`) | Brak (do osobnej aktualizacji w `retractordb`) | `1/2` (`rational`) i `1E5` (`float`); `1e5` bez podświetlenia | Słowa kluczowe `.desc` bez cudzysłowów `"..."`; `INT(` trafia tymczasowo do `support.function` |
 | Książka HTML (`rql-highlight.js`) | bloki `rql` | Tak (`hljs-variable`, `hljs-type`) | Tak (`INT` jako `hljs-type`) | `1/2` i `1E5` jako `hljs-number`; `1e5` bez podświetlenia | Bezwielkościowe 21 funkcji z wyłączeniem tokenów `INT`, `FLOAT`, `Float`; identyfikatory z `$` nie rozbijają słów kluczowych |
-| Książka PDF (`syntaxes/rql.xml`) | bloki `rql` | Tak (`dsVariable`, `dsDataType`) | Tak (`INT` jako `dsDataType`, bez niepoprawnych typów małymi literami) | `1/2` i `1E5` jako `dsDecVal`; `1e5` bez podświetlenia | Zgodność tokenowa 1:1 z `rql-highlight.js`; używane w eksporcie PDF (Pandoc) |
+| Książka PDF i EPUB (`syntaxes/rql.xml`) | bloki `rql` | Tak (`dsVariable`, `dsDataType`) | Tak (`INT` jako `dsDataType`, bez niepoprawnych typów małymi literami) | `1/2` i `1E5` jako `dsDecVal`; `1e5` bez podświetlenia | Zgodność tokenowa 1:1 z `rql-highlight.js`; używane w eksporcie PDF i EPUB (Pandoc) |

@@ -12,9 +12,9 @@ DECLARE a INTEGER STREAM core0, 0.1 BINFILE 'datafile1.dat'
 SELECT str1[0]+1 STREAM str1 FROM core0>2
 ```
 
-Jest to bardzo prosty przykład pliku zawierającego dwie dyrektywy. Pierwsza deklaruje istnieje efemerydu w postaci źródła danych binarnych zawierającego 4-bajtowe liczby typu INTEGER. Dane z tego pliku będą czytane z szybkością 10 razy na sekundę. A nazwa tego obiektu to core0.
+Pierwsze polecenie deklaruje źródło binarne `core0`. Każdy rekord zawiera jedną 4-bajtową liczbę typu `INTEGER`. Interwał 0,1 s odpowiada 10 odczytom na sekundę.
 
-Drugie polecenie tworzy artefakt o nazwie str1 pobierający przesunięte w czasie od dwa odczyty czyli 0.2 sekundy dane efemeryczne. W trakcie tworzenia kolejnych elementów strumienia wynikowego dochodzi do przetwarzania danych odczytanych z core0 i do każdej odczytanej wartości dodawana jest wartość 1.
+Drugie polecenie tworzy strumień `str1`. Wyrażenie `core0>2` przesuwa dane o dwa odczyty, czyli o 0,2 s. Program pola dodaje 1 do każdej odczytanej wartości.
 
 Aby przeprowadzić kompilację tego pliku należy wywołać następujące polecenie:
 
@@ -33,10 +33,10 @@ Pominięcie parametru `-c` powoduje kompilację i próbę uruchomienia planu. Br
 Oprócz przeglądu tekstowego możemy obejrzeć również pliki kompilacji w postaci graficznej. Do tego celu należy wywołać następujący ciąg poleceń:
 
 ```
-$ xretractor -c -d -f -t -s query.rql > out.dot && dot -Tsvg out.dot -o out.svg
+$ xretractor -c -d -f -t -s -p query.rql > out.dot && dot -Tsvg out.dot -o out.svg
 ```
 
-Zakładając że w środowisku uruchomieniowym masz zainstalowany program dot z pakietu graphivz wygenerujesz tym poleceniem plik graficzny przedstawiający odpowiedź systemu w postaci grafu.
+Program `dot` z pakietu Graphviz zapisuje graf planu w pliku `out.svg`.
 
 <figure><img src="../assets/graf_plan_zapytania.svg" data-pdf-width="60%" alt="Graf planu zapytania dla core0 i str1: artefakt str1 (interval=1/10, origin=2) z programem strumienia STREAM_TIMEMOVE 2 i programem pola dodającym 1 odwołuje się do deklaracji binarnej core0"><figcaption><p>Rys. 27. Graficzna reprezentacja planu zapytania</p></figcaption></figure>
 
@@ -69,7 +69,7 @@ Flagi trybu wykonania (bez `-c`):
 | Flaga  | Pełna nazwa     | Znaczenie                                        |
 | ------ | --------------- | ------------------------------------------------ |
 | `-m N` | `--llimitqry N` | uruchom N cykli przetwarzania, potem zakończ     |
-| `-k`   | `--noanykey`    | nie czekaj na klawisz - tryb daemon/skrypt       |
+| `-k` | `--noanykey` | wyłącz przerywanie pętli przetwarzania naciśnięciem klawisza |
 | `-t`   | `--realtime`    | tryb czasu rzeczywistego (SCHED\_FIFO, mlockall) |
 | `-x`   | `--xqrywait`    | czekaj na obsłużenie pierwszego polecenia xqry przed startem |
 | `-s`   | `--status`      | sprawdź czy instancja xretractor już działa      |

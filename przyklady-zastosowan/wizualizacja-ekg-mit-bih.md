@@ -96,7 +96,7 @@ ninja ecg
 Wywołanie rozwijane przez CMake (`src/CMakeLists.txt`, katalog roboczy `examples/ecg/rec205`, zmienne `RDB_NAMESPACE=ecg_replay`, `XRETRACTOR`, `XQRY`, zależności `ecg-clean xretractor xqry`):
 
 ```bash
-scripts/xplot.sh s205out rec205-replay.rql 720,560,1360 --gnuplot-rtl ecg_replay
+../../../scripts/xplot.sh s205out rec205-replay.rql 720,560,1360 --gnuplot-rtl ecg_replay
 ```
 
 Znaczenie parametrów:
@@ -273,7 +273,7 @@ ninja ecg-detect-qrs
 Cel `ecg-detect-qrs` w `src/CMakeLists.txt` zależy od `ecg-clean xretractor xqry`, pracuje w katalogu roboczym `examples/ecg/rec205` (gdzie znajdują się `rec205`, `bp_coef.txt`, `d_coef.txt` i `rec205-detect.rql`), ustawia zmienne środowiska `RDB_NAMESPACE=ecg_detect_qrs`, `XRETRACTOR` oraz `XQRY` (wskazujące zbudowane programy z drzewa kompilacji) i rozwija się do polecenia:
 
 ```bash
-scripts/xplot.sh detect_out rec205-detect.rql 720,-50,400 --gnuplot-rtl ecg_detect_qrs
+../../../scripts/xplot.sh detect_out rec205-detect.rql 720,-50,400 --gnuplot-rtl ecg_detect_qrs
 ```
 
 Znaczenie parametrów:

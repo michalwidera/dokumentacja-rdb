@@ -1,27 +1,27 @@
 # Budowa drzewa zależności
 
-Drzewo zależności to plan realizacji zapytań w postaci grafu skierowanego. Jest to struktura danych, która budowana jest w trakcie kompilacji oraz modyfikowana w trakcie dodawania zapytań AdHoc. Korzeniami tego grafu są deklaracje efemerydów. Wszelkiej postaci deklaracje tworzące obiekty zewnętrzne – tzw. Źródła danych. Wewnątrz grafu występują artefakty i substraty. Na końcu łańcucha przetwarzania znajdują się artefakty – jako wyniki końcowe łańcucha.
+Kompilator buduje plan zapytania jako skierowany graf zależności. Wspólne źródło może zasilać kilka strumieni, więc graf nazywany tu drzewem może mieć wiele ścieżek do tego samego wierzchołka. Dodanie zapytania ad hoc może rozszerzyć graf.
 
-Taka konstrukcja to graf skierowany. Graf, który posiada wiele korzeni i wiele wierzchołków końcowych. Wewnątrz grafu znajdują się węzły łączące. Każdy węzeł znajduje się na drodze od korzenia do wierzchołka końcowego. Najlepiej to zwizualizuje przykład.
+Dane płyną od źródeł zadeklarowanych przez `DECLARE` przez substraty i artefakty do wyników końcowych. Na rysunkach strzałka wskazuje zależność w przeciwnym kierunku. Wychodzi ze strumienia wynikowego i prowadzi do jego argumentu.
 
-Na początku rozważmy następujące trywialne zapytanie:
+Zapiszmy pierwszy przykład w pliku `query5.rql`.
 
 ```rql
 DECLARE a UINT STREAM core0, 0.1 TEXTFILE 'datafile1.txt'
 SELECT str1[0] STREAM str1 FROM core0
 ```
 
-Graf, w którym uwypuklone zostaną dependencje pomiędzy poszczególnymi obiektami uzyskamy w następujący sposób (Rys. 33):
+Aby narysować graf zależności z przezroczystym tłem (rys. 33), przekażmy wynik kompilacji do programu `dot` z pakietu Graphviz.
 
 ```
-$ xretractor -c query5.rql -d > out.dot && dot -Tsvg out.dot -o out.svg
+$ xretractor -c query5.rql -d -p > out.dot && dot -Tsvg out.dot -o out.svg
 ```
 
 Pełny opis flag `-d -f -s` i interpretacja wyjścia - patrz [Debugowanie kompilacji](debugowanie-kompilacji.md).
 
 <figure><img src="../assets/dependencja_efemeryda_artefakt.svg" alt="Graf zależności z jednym źródłem: artefakt str1 (interval=1/10) skierowany krawędzią do deklaracji core0 (interval=1/10)"><figcaption><p>Rys. 33. Dependencja efemeryd-artefakt</p></figcaption></figure>
 
-Skomplikujmy trochę ten graf dodając dwie deklaracje efemerydów i dodatkowy artefakt.
+Dodajmy drugą deklarację źródła i jeszcze jeden artefakt.
 
 ```rql
 DECLARE a UINT STREAM core0, 0.1 TEXTFILE 'datafile1.txt'
@@ -44,9 +44,9 @@ Graf zmieni swoją postać:
 
 <figure><img src="../assets/dependencja_efemerydy_artefakty_artefakty.svg" alt="Wielopoziomowy graf zależności: artefakt str3 (interval=1/20, tail=1) zależy od artefaktów str1 i str2, które odwołują się do deklaracji core0 i core1"><figcaption><p>Rys. 35. Dependencja efemerydy-artefakty-artefakty</p></figcaption></figure>
 
-Jak widać na Rys. 35 strumień str3 nie jest zależny bezpośrednio od danych dostarczanych przez strumienie core0 i core1. Zapytania tworzą graf zależności a kolejności ich wywoływania jest uporządkowana. Wartość interwału w strumieniach rośnie w kierunku korzeni. Wzrost w kierunku korzenia wynika z równań wyznaczających interwały opracowanej algebry.
+Na Rys. 35 strumień `str3` zależy od `core0` i `core1` za pośrednictwem `str1` i `str2`. Idąc wzdłuż strzałek od `str3` do jego argumentów, przechodzimy od interwału 1/20 s do 1/10 s. Kierunek zmiany zależy od operatora. Na przykład `core0-1` ma interwał 1 s, choć interwał `core0` wynosi 1/10 s.
 
-Proszę zwrócić uwagę, że zapytania w pliku rql przetwarzane są sekwencyjnie. Próba odwołania się w zapytaniu do obiektu, który nie jest jeszcze zdefiniowany, skończy się błędem kompilacji.
+Parser czyta plik sekwencyjnie. Zależności między strumieniami rozwiązuje później kompilator, więc `SELECT` może odwołać się do strumienia zdefiniowanego dalej w pliku. Brak definicji albo cykl zależności powoduje błąd kompilacji. Dla `RULE`, `LET`, `VAR` i `DEFAULT VOLATILE` obowiązują [ograniczenia kolejności](./).
 
 W przypadku dołączenia do drzewa zależności następującego zapytania wytworzymy dodatkowy substrat.
 
@@ -62,4 +62,6 @@ Substrat został oznaczony innym kolorem oraz oznaczeniem Auto znajdującym się
 
 Graf zależności musi być acyklicznym grafem skierowanym (DAG). Próba zdefiniowania strumienia odwołującego się do własnych wyników tworzy cykl i kończy się błędem kompilacji. Mechanizm wykrywania opisany jest w rozdziale [Wykrywanie pętli w kompilacji](wykrywanie-petli.md).
 
-> **_NOTE:_** Opisana funkcjonalność ma pokrycie w teście: `subquery` opisanym w załączniku pt. [Testy Integracyjne](../zalaczniki/testy-integracyjne.md).
+> **ℹ️ Info**
+>
+> Scenariusz `subquery` sprawdza kompilację i graf DOT dla zagnieżdżonych operacji przeplotu i przesunięcia. Zobacz [Testy integracyjne](../zalaczniki/testy-integracyjne.md).

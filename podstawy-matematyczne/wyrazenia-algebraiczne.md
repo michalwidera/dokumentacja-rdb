@@ -33,7 +33,7 @@ Przeplot wyniku przeplotu:
 G=E#D
 ```
 
-Strumień E ma szybkość ⅓, strumień D szybkość 1, oba mają zgodny schemat z jednym polem int. Wzór z definicji przeplotu daje szybkość (⅓·1)/(⅓+1)=¼, więc G(g<sub>1</sub> int),¼. Wynik jednej operacji jest pełnoprawnym strumieniem i może być argumentem kolejnej.
+Strumienie E i D mają po jednym polu typu int. Ich interwały wynoszą odpowiednio ⅓ s i 1 s. Ze wzoru na przeplot otrzymujemy dla G interwał (⅓·1)/(⅓+1) = ¼ s. Wynik jednej operacji jest pełnoprawnym strumieniem i może być argumentem kolejnej.
 
 Suma trzech strumieni:
 
@@ -50,7 +50,7 @@ I=D+((A+B)>1)
 J=(B>1)#D
 ```
 
-Przesunięcie sekwencji nie zmienia szybkości strumienia – zmienia tylko dostęp do danych o zadaną liczbę próbek. Dlatego I ma szybkość min(1,½)=½, a J – tak jak E – szybkość ⅓.
+Przesunięcie sekwencji zmienia wybór próbki i zachowuje interwał strumienia. Dlatego interwał I wynosi min(1,½) = ½ s, a interwał J jest taki sam jak E i wynosi ⅓ s.
 
 Rozplątanie:
 
