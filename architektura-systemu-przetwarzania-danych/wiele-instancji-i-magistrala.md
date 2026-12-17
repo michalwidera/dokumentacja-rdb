@@ -58,7 +58,7 @@ Przed uruchomieniem albo wymianą planu magistrala sprawdza rozłączność:
 
 - nazw wszystkich strumieni, również wygenerowanych przez kompilator i dodanych ad hoc;
 - znormalizowanych ścieżek zapisywanych plików magazynu;
-- pliku licznika dyrektywy `:ROTATION`.
+- pliku licznika dyrektywy `ROTATION`.
 
 Roszczenie następuje przed usuwaniem starych artefaktów i zakładaniem IPC. Przegrana instancja nie może więc skasować danych działającego właściciela. Komunikat odmowy podaje kolidujący zasób, nazwę instancji i jej PID.
 

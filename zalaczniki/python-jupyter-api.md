@@ -167,7 +167,7 @@ CPU/DLPack nie przypina buforów silnika i nie zapewnia przypiętej pamięci hos
 
 ## Ograniczenia planu osadzonego
 
-`compile()` odrzuca `DUMP`, `SYSTEM`, `:ROTATION` oraz źródła `DEVICE` jako `CompileError`: wymagają stanu lub fazy wykonania serwisu, których Engine nie ma. Brak pliku wejścia daje opisany wyżej `IOError`. Push ingest z Pythona i cele mobilne nie są dostępne. Pełny serwis oraz jego konfiguracja pozostają domeną `xretractor`.
+`compile()` odrzuca `DUMP`, `SYSTEM`, dyrektywę `ROTATION` (w komunikacie błędu oznaczaną identyfikatorem planu `:ROTATION`) oraz źródła `DEVICE` jako `CompileError`: wymagają stanu lub fazy wykonania serwisu, których Engine nie ma. Brak pliku wejścia daje opisany wyżej `IOError`. Push ingest z Pythona i cele mobilne nie są dostępne. Pełny serwis oraz jego konfiguracja pozostają domeną `xretractor`.
 
 Osadzony silnik podlega temu samemu [horyzontowi osi czasu](../realizacja-zapytan/algorytm-przegladu-drzewa-zapytan.md#horyzont-osi-czasu). Próba wykonania slotu za horyzontem zgłasza `ConfigError` i ustawia stan `failed`. Opcja automatycznego restartu epoki dotyczy `xretractor`.
 

@@ -225,13 +225,13 @@ Dyrektywy kompilatora i kilka poleceń w jednym żądaniu są odrzucane. Szczeg�
 
 ## Wymiana całego planu: `--reset`
 
-`--reset plik.rql` przesyła zawartość pliku i zastępuje cały plan wybranej instancji. To inna operacja niż ad hoc: pełny zestaw może zawierać wiele poleceń, reguły i dyrektywy `:STORAGE`, `:SUBSTRAT` oraz `:ROTATION`.
+`--reset plik.rql` przesyła zawartość pliku i zastępuje cały plan wybranej instancji. To inna operacja niż ad hoc: pełny zestaw może zawierać wiele poleceń, reguły i dyrektywy `STORAGE`, `SUBSTRAT`, `ROTATION` oraz `DEFAULT VOLATILE`.
 
 ```bash
 xqry --server service --reset plan.rql
 ```
 
-Serwer przed zmianą aktywnego modelu parsuje i kompiluje zestaw, sprawdza zachowane pliki `.desc` (dla źródeł `DECLARE` zawsze, dla wyników `SELECT` i substratów przy `:ROTATION`), istnienie, rodzaj i prawo odczytu źródeł `DECLARE`, zgodność zachowanych magazynów, możliwość otwarcia plików wyjściowych na dysku oraz rezerwuje jego nazwy strumieni, pliki magazynu i licznik rotacji. Kontrola plików nie tworzy ich podczas walidacji; odmowa, np. `descriptor parse failed` ze ścieżką i miejscem błędu albo `cannot open output file`, nie zatrzymuje starego planu ani nie zmienia pliku startowego usługi. Przyjęty plan jest aktywowany na końcu bieżącego slotu, serwer próbuje zakończyć stare subskrypcje znacznikiem końca na zasadach opisanych w sekcji odbioru danych, a artefakty poprzedniej epoki są sprzątane zgodnie z zasadami startu i rotacji. Pusty plik przełącza serwer w stan bezczynny.
+Serwer przed zmianą aktywnego modelu parsuje i kompiluje zestaw, sprawdza zachowane pliki `.desc` (dla źródeł `DECLARE` zawsze, dla wyników `SELECT` i substratów przy dyrektywie `ROTATION`), istnienie, rodzaj i prawo odczytu źródeł `DECLARE`, zgodność zachowanych magazynów, możliwość otwarcia plików wyjściowych na dysku oraz rezerwuje jego nazwy strumieni, pliki magazynu i licznik rotacji. Kontrola plików nie tworzy ich podczas walidacji; odmowa, np. `descriptor parse failed` ze ścieżką i miejscem błędu albo `cannot open output file`, nie zatrzymuje starego planu ani nie zmienia pliku startowego usługi. Przyjęty plan jest aktywowany na końcu bieżącego slotu, serwer próbuje zakończyć stare subskrypcje znacznikiem końca na zasadach opisanych w sekcji odbioru danych, a artefakty poprzedniej epoki są sprzątane zgodnie z zasadami startu i rotacji. Pusty plik przełącza serwer w stan bezczynny.
 
 Kontrola plików jest wstępna: między odpowiedzią `OK` na `--reset` a rzeczywistym otwarciem magazynu ścieżka może się zmienić. Późny błąd otwarcia podczas wymiany planu nie jest obecnie odsyłany klientowi jako odmowa i może zatrzymać serwer; odpowiedź `OK` nie gwarantuje powodzenia tej późniejszej operacji.
 
