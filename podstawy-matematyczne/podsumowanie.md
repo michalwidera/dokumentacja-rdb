@@ -6,7 +6,7 @@ Prototypy w Pythonie, opisane w [Implementacji modelu](implementacja-programowa.
 
 Dokładność odwzorowań indeksów wymaga zachowania arytmetyki wymiernej aż do wyznaczenia całkowitego indeksu operacją podłogi lub sufitu. Przybliżenie zmiennoprzecinkowe może zmienić wybór próbki na granicy przedziału. W kodzie trzeba również kontrolować zakres typów liczbowych.
 
-Realizacja przyczynowa rozróżnia początek logiczny, ogon startowy i pojemność historii. Reguła optymalizacji może zachować rekordy i ich indeksy, a jednocześnie skrócić czas oczekiwania na wynik. Te granice opisuje rozdział [Ogony, początki logiczne i obserwowalność operatorów](ogony-i-obserwowalnosc-operatorow.md).
+W wydruku planu `origin` i `tail` pomagają ustalić, kiedy pojawi się pierwszy rekord. Pojemność historii określa, ile rekordów trzeba przechować dla dalszych obliczeń. Przykład zawiera rozdział [Ogony, początki logiczne i obserwowalność operatorów](ogony-i-obserwowalnosc-operatorow.md).
 
 Podstawy te służą do interpretacji [operatorów RQL](../konstrukcja-jezyka-zapytan/) i [przebiegów kompilacji](../kompilacja-zapytan/przebiegi-kompilacji.md). Do pierwszego uruchomienia wystarczy [krótki przykład](../instalacja-systemu/running.md#standalone-plik-do-eof); znajomość dowodów jest potrzebna przede wszystkim przy analizie semantyki i zmianach optymalizatora. Historyczne wyprowadzenie metody przedstawia publikacja [\[3\]](../literatura.md#3), a jej tłem jest teoria układów pokrywających [\[4\]](../literatura.md#4).
 

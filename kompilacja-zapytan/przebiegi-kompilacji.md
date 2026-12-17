@@ -101,9 +101,7 @@ Wyznacza interwał czasowy (delta) każdego strumienia na podstawie operatorów 
 
 #### factorMatchedHashTimeMoves
 
-Rozpoznaje dopasowane przesunięcia argumentów przeplotu. Gdy `i·ΔA=k·ΔB`, przepisuje `(A>i)#(B>k)` do `(A#B)>(i+k)`, redukując dwa substraty przesunięcia do jednego substratu przeplotu. Przypadki niedopasowane oraz substraty współdzielone z innymi konsumentami pozostają bez zmian - patrz [Substraty](substraty.md).
-
-Przesunięcie przenosi milczenie do początku logicznego, a nie wstawia rekordy prefiksu. Równość fizycznych przesunięć sprawia, że obie strony reguły mają ten sam emitowany ciąg i ten sam początek logiczny. **Ogony równe nie są**: strona sfaktoryzowana czyta treść wprost z przeplotu, więc jest gotowa nie później, a zwykle wcześniej niż strona czytająca składowe po ich własnym przesunięciu. Reguła jest zatem optymalizacją opóźnienia, nie przepisaniem neutralnym - zakres twierdzenia R1 i kontrprzykład: [Formalne podstawy i dowody](../podstawy-matematyczne/formalne-podstawy-i-dowody.md).
+Upraszcza przesunięcia w wyrażeniach z przeplotem. Wpływ tego przebiegu na wydruk planu opisuje rozdział [Substraty](substraty.md).
 
 Kompilator pomija ten przebieg w całym planie, jeśli zadeklarowano choć jedną zmienną `VAR`. Krótszy ogon przesuwa slot emisji, więc wyrażenie `?VAR` może odczytać inną wartość zatwierdzoną na końcu poprzedniego slotu. Zmienić może się też slot wykonania `DO SET`. Strażnik działa nawet bez `DO SET` w pliku planu, ponieważ taką regułę można dołączyć ad hoc. Przypadki z `VAR` i bez niej obejmuje `it_issue626_r1_var_guard`.
 
@@ -145,7 +143,7 @@ Dla `RATIONAL` oraz pozostałych nieudowodnionych promocji reguła B odmawia rea
 
 #### shareEquivalentSelectComputations
 
-Wykrywa jawne zapytania `SELECT` o równoważnych programach pól i drzewach `FROM` zawierających `STREAM_ADD`. Porządkuje tylko dwoje dzieci pojedynczego węzła `STREAM_ADD`, bez zmiany grupowania całego drzewa. Dla każdej klasy równoważności tworzy jeden substrat `STREAM_SELECT_*`, a publiczne zapytania pozostawia jako lekkie projekcje zachowujące własne nazwy, deskryptory, reguły i storage. Przebieg wykonuje się przed lokalizacją offsetów - patrz [Substraty](substraty.md).
+Wydziela wspólne obliczenia zapytań `SELECT` do substratu `STREAM_SELECT_*`. Nazwane strumienie odczytują jego pola i zachowują własne deskryptory. Zobacz [Substraty](substraty.md).
 
 #### localizeFieldOffsets
 
@@ -157,34 +155,15 @@ Na tym etapie kompilator odrzuca napisane przez użytkownika `A[0]`, `A.pole`, `
 
 #### computeLogicalOrigin
 
-Oblicza `query::logicalOrigin`, czyli indeks pierwszego rekordu, który **w ogóle istnieje**. Różnica wobec ogona jest jakościowa: ogon mówi „jeszcze nie teraz", origin mówi „ten rekord nie ma definicji". Źródłem początku logicznego jest okno `@(k,L)` stemplowane końcem przedziału - jego wczesne rekordy sięgałyby przed początek źródła - agregat okna rekordowego, który dodaje `W-1`, oraz przesunięcie `>N`, którego rekord `n` niesie rekord `n-N`. Pozostałe operatory origin wyłącznie przenoszą, tym samym odwzorowaniem indeksu, którym czytają dane.
+Ustala `query::logicalOrigin`, czyli indeks logiczny pierwszego rekordu wyniku. Na przykład okno wymagające wcześniejszych próbek może pominąć początkowe indeksy. Wydruk planu oznacza dodatnią wartość jako `origin=`.
 
-Dla `@`, okna rekordowego i `>N` postać jest zamknięta; dla `+`, `#`, `-`, `Theta` i `~Theta` przebieg **szuka** najmniejszego indeksu osiągającego próg składowej, połowiąc po niemalejącym odwzorowaniu. Listing planu pokazuje wartość jako `origin=`.
-
-Przeplot korzysta w tym wyszukiwaniu z tego samego dokładnego licznika pozycji co mapa odczytu `Hash`. Dla AGSE, przesunięcia i okna rekordowego wynik powyżej `INT_MAX` daje odmowę planu z nazwą strumienia, początkiem w slotach i limitem.
+Dla AGSE, przesunięcia i okna rekordowego kompilator odrzuca wynik powyżej `INT_MAX`. Komunikat podaje nazwę strumienia, początek w slotach i limit.
 
 #### computeStartupLatency
 
-Oblicza `query::startupLatency`, czyli liczbę początkowych slotów własnego interwału strumienia, w których istniejący wynik nie jest jeszcze gotowy. Źródła mają ogon 0; `>N` daje `max(0, W_src − N)`, bo czyta rekord starszy od bieżącego; przeplot uwzględnia ogony obu wejść i fazę rzeczywiście wybieranej składowej; suma bierze maksimum granic dostępności obu wejść. Różnica oraz oba rozploty używają dokładnych granic fazowych - lewy rozplot nie dodaje bezwarunkowo jednego slotu. AGSE używa granicy wynikającej z najnowszego pola okna, a redukcje i agregaty okna rekordowego nie dodają własnego ogona. Listing planu pokazuje wartość jako `tail=`; runtime nie emituje podczas ogona żadnego rekordu. Liczba slotów milczenia wynosi `origin + tail`.
+Wyznacza `query::startupLatency`, czyli opóźnienie emisji w slotach strumienia. Wydruk planu oznacza dodatnią wartość jako `tail=`. Przykład odczytu obu oznaczeń zawiera rozdział [Ogony, początki logiczne i obserwowalność operatorów](../podstawy-matematyczne/ogony-i-obserwowalnosc-operatorow.md).
 
-Ten przebieg biegnie po `computeLogicalOrigin` i przed obliczeniem pojemności: ogon zależy od tego, które sloty są rekordami, a wymagana historia - od chwili pierwszej emisji konsumenta.
-
-Dla przeplotu kompilator redukuje stosunek \\(\Delta_a/\Delta_b=p/q\\) do względnie pierwszych dodatnich \\(p,q\\). Funkcja `HashStartupLatency()` (`SOperations.hpp`) oblicza dokładny ogon w postaci zamkniętej:
-
-\\[
-W_{\\#}
-=\max\left(
-\left\lceil\frac{W_A L}{q}\right\rceil,\;
-\left\lceil\frac{(1+W_B)L+p-1}{p}\right\rceil-1
-\right),
-\qquad L=p+q
-\\]
-
-Jest to maksimum warunku dostępności po jednym pełnym okresie fazowym. Liczba operacji po wyznaczeniu \\(p/q\\) nie zależy od \\(L\\). Uzasadnienie wzoru znajduje się w [Formalnych podstawach i dowodach](../podstawy-matematyczne/formalne-podstawy-i-dowody.md).
-
-Oba człony są liczone w `__int128` i zwracane jako `int64`, z nasyceniem do `INT64_MAX`. Wspólna kontrola wszystkich gałęzi `computeStartupLatency()` odrzuca ogon przekraczający `INT_MAX` przed zapisem do `query::startupLatency`. Komunikat wskazuje strumień, obliczony ogon i limit.
-
-Regresje `ut_soperations` porównują wzór z niezależnym przeglądem warunku dostępności w `__int128`. Obejmują względnie pierwsze \\(p,q\le30\\), trzy skale interwałów i ogony od 0 do 5, a także duże okresy fazowe. Test `xSOperations.hash_startup_latency_handles_the_int_range_edge` sprawdza krańce zakresu argumentów i wynik spoza `int`. Powiązanie z tablicami Lean sprawdza `ut_proofOracle`, a wzór operatorowy w złożeniach - `ut_h10aGate`.
+Jeżeli ogon przekracza `INT_MAX`, kompilator odrzuca plan przed zapisaniem wartości w `query::startupLatency`. Komunikat wskazuje strumień, obliczony ogon i limit.
 
 #### computeRequiredCapacities
 

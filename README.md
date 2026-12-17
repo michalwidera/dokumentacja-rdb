@@ -125,9 +125,7 @@ W kategoriach wdrożeniowych relacja jest przy tym komplementarna, nie konkurenc
 
 Optymalizacja wielu zapytań od dawna wykorzystuje wspólne fragmenty planów. Nowsze systemy strumieniowe współdzielą także utrzymywane indeksy i stan między równoległymi przepływami [\[29\]](literatura.md#29), a normalizacja semantyczna pozwala łączyć zapytania różniące się składnią lub strukturą planu [\[30\]](literatura.md#30). Automatyczne współdzielenie nie jest zatem samo w sobie nowym wkładem RetractorDB.
 
-W RetractorDB to zagadnienie dotyczy materializowanych strumieni pośrednich. Kompilator może je współdzielić dopiero po normalizacji planu i sprawdzeniu zgodności semantyki regularnych serii. Jest to bliskie istniejącym mechanizmom współdzielonego stanu, choć kryterium zgodności wynika tu z modelu częstotliwości strumieni.
-
-**Czego ten nurt nie dotyka:** przywołane metody nie wykorzystują wyrównania częstotliwości i podziału Beatty'ego do normalizacji planu przed decyzją o współdzieleniu. Szczegółowe granice tego porównania wykraczają poza zakres dokumentacji systemu.
+W RetractorDB kilka zapytań może korzystać z jednego strumienia pośredniego. Rozdział [Substraty](kompilacja-zapytan/substraty.md) pokazuje, jak rozpoznać wspólny wynik w planie i odczytać nazwy strumieni, które z niego korzystają.
 
 ## Systemy szeregów czasowych (TSMS) i DSP wewnątrz bazy (8)
 

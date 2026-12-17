@@ -76,7 +76,7 @@ Okno jest stemplowane **końcem** przedziału: rekord o indeksie logicznym `n` o
 
 Przy `k = |w|` emitowane okna są rozłączne, ale nie muszą zaczynać podziału od pierwszego elementu źródła. Dla `@(3,3)` pierwszy pełny rekord ma indeks 1 i obejmuje pozycje 1..3. Zmiana znaku `w` odwraca kolejność pól bez zmiany fazy; wyrównanie par przy deserializacji pokazuje [przykład serializacji](przyklad-serializacji.md).
 
-AGSE emituje dopiero pełne okno. Początkowe sloty, w których okno sięgałoby przed początek źródła, **nie są rekordami i nie mają definicji** - tworzą raportowany w planie `origin=`. Sloty, w których okno jest zdefiniowane, ale najnowsze pole jeszcze nie powstało, tworzą `tail=`. Prawdziwy `NULL` obecny w danych pozostaje natomiast elementem pełnego okna. Formalna granica ogona i pojemności historii jest opisana w rozdziale [Ogony, początki logiczne i obserwowalność operatorów](../../podstawy-matematyczne/ogony-i-obserwowalnosc-operatorow.md).
+AGSE emituje dopiero pełne okno. Początkowe sloty, w których okno sięgałoby przed początek źródła, **nie są rekordami i nie mają definicji** - tworzą raportowany w planie `origin=`. Sloty, w których okno jest zdefiniowane, ale najnowsze pole jeszcze nie powstało, tworzą `tail=`. Prawdziwy `NULL` obecny w danych pozostaje natomiast elementem pełnego okna. Jak odczytać obie wartości z planu i sprawdzić wymagania dotyczące historii, opisuje rozdział [Ogony, początki logiczne i obserwowalność operatorów](../../podstawy-matematyczne/ogony-i-obserwowalnosc-operatorow.md).
 
 ## Przykłady
 

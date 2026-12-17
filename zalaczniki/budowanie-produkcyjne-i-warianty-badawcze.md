@@ -132,7 +132,7 @@ Jeżeli binarka ma `RDB_BENCH_PROBE=ON`, a podczas kompilacji ustawiona jest zmi
 REWRITE_APPLIED r1=<liczba> r2=<liczba> r3=<liczba>
 ```
 
-Liczniki są zerowane przed każdym wywołaniem kompilatora. `r1` oznacza liczbę skutecznych przekształceń `(A > i) # (B > k) -> (A # B) > (i + k)`. `r2` oznacza liczbę unikalnych węzłów `STREAM_ADD`, w których kanoniczny odcisk planu rzeczywiście zamienił kolejność dzieci. `r3` oznacza liczbę uproszczeń programów pól i warunków `RULE`: zwinięć stałych, połączeń ogonów stałych i usuniętych elementów neutralnych, a także zastąpień powtórzonego dokładnego czynnika potęgą (`E*E*E -> E^3`). Ostatnia reguła obejmuje tylko typy `BYTE`, `INTEGER`, `UINT` i `RATIONAL`; nie przepisuje mnożenia `FLOAT` ani `DOUBLE`. Liczniki opisują zastosowane przepisania, a nie przyspieszenie. Przy `RDB_BENCH_PROBE=OFF` kod liczników nie trafia do binarki i wiersz `REWRITE_APPLIED` nie jest emitowany.
+Liczniki są zerowane przed każdym wywołaniem kompilatora. `r1` zlicza zastosowane uproszczenia przesunięć w przeplocie. `r2` zlicza unikalne węzły `STREAM_ADD`, w których kompilator zamienił kolejność argumentów przy porównywaniu planów. `r3` oznacza liczbę uproszczeń programów pól i warunków `RULE`: zwinięć stałych, połączeń ogonów stałych i usuniętych elementów neutralnych, a także zastąpień powtórzonego dokładnego czynnika potęgą (`E*E*E -> E^3`). Ostatnia reguła obejmuje tylko typy `BYTE`, `INTEGER`, `UINT` i `RATIONAL`; nie przepisuje mnożenia `FLOAT` ani `DOUBLE`. Liczniki opisują zastosowane przepisania, a nie przyspieszenie. Przy `RDB_BENCH_PROBE=OFF` kod liczników nie trafia do binarki i wiersz `REWRITE_APPLIED` nie jest emitowany.
 
 ## Ręczna kontrola wariantu
 
@@ -157,7 +157,7 @@ Nazwa katalogu jest pomocnicza; informacja z binarki jest ostatecznym potwierdze
 
 ## Testy wariantów
 
-Wyłączenie optymalizacji może celowo zmienić strukturę planu i dostępność testów wymagających konkretnego kształtu. Nie może natomiast zmienić części wartościowej wyniku: interwału, początku logicznego, publicznego deskryptora, rekordów z mapami wartości pustych ani polityki materializacji. Ogon startowy podlega słabszej gwarancji opisanej poniżej.
+Wyłączenie optymalizacji może zmienić strukturę planu i dostępność testów wymagających konkretnego kształtu. Porównaj wyniki zapytań w obu wariantach.
 
 CTest przypisuje testom wymagającym konkretnej optymalizacji etykiety `requires_*` i może je wyłączyć dla niezgodnej konfiguracji. Etykieta `expected_ablation_failure` opisuje wtedy oczekiwaną niedostępność testu kształtu planu, a nie przyzwolenie na różnicę semantyczną.
 
@@ -172,7 +172,7 @@ Procedura oceny błędu powinna być następująca:
 
 Test `it_optimizer_ablation-build-info` kontroluje zgodność informacji raportowanej przez binarkę z konfiguracją CMake. Pozostałe testy `it_optimizer_ablation-*` sprawdzają strukturę planów i porównania semantyczne między wariantami.
 
-Wariant z wyłączoną optymalizacją może zmienić strukturę planu, ale nie może zmienić wartości, map `NULL`, publicznego deskryptora, początku logicznego ani polityki materializacji. Ogon może się skrócić po włączeniu poprawnego przepisania planu, lecz nie może spowodować emisji przed dostępnością danych. Każde inne odchylenie jest regresją, a nie dopuszczalną właściwością wariantu.
+Jeśli plany zaczynają emitować rekordy w różnych slotach, porównaj dane według indeksu logicznego. Zmianę wartości, mapy `NULL`, deskryptora publicznego, początku logicznego lub polityki materializacji traktuj jako regresję.
 
 ## Pakowanie
 

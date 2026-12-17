@@ -117,55 +117,9 @@ Semantyczna decyzja jest tu celowa: użytkownik zadeklarował dwa odrębne strum
 
 ## Współdzielenie równoważnych obliczeń SELECT
 
-Przebieg `shareEquivalentSelectComputations()` wykrywa jawne zapytania `SELECT`, które wykonują ten sam program pól nad równoważnymi drzewami `FROM` zawierającymi `STREAM_ADD`. Zamiast wykonywać kosztowny program osobno dla każdego zapytania, kompilator tworzy jeden substrat `STREAM_SELECT_*`. Publiczne strumienie pozostają w planie jako lekkie projekcje tego substratu.
+W wydruku `xretractor -c` kilka zapytań `SELECT` może odczytywać ten sam substrat `STREAM_SELECT_*`. Aby sprawdzić, które zapytania korzystają ze wspólnego wyniku, wyszukaj nazwę substratu w ich instrukcjach `PUSH_STREAM`.
 
-Przykład:
-
-```rql
-SELECT a[_] * b[_] STREAM c1 FROM a+b
-SELECT a[_] * b[_] STREAM c2 FROM b+a
-```
-
-Po rozwiązaniu referencji oba programy pól pobierają te same wartości z `a` i `b`, mimo że operator strumieniowy `+` buduje wejście w innej kolejności. Plan zawiera jedno wspólne obliczenie, przykładowo `STREAM_SELECT_c1`, oraz dwa publiczne strumienie `c1` i `c2` wskazujące na jego pola.
-
-### Warunki równoważności
-
-Dwa zapytania mogą współdzielić obliczenie tylko wtedy, gdy:
-
-1. mają ten sam interwał wynikowy;
-2. mają tę samą liczbę i kolejność pól wynikowych;
-3. odpowiadające pola mają ten sam typ, rozmiar i liczność;
-4. po rozwiązaniu referencji i rozwinięciu `[_]` programy pól pobierają te same pola źródłowe oraz wykonują te same operacje w tej samej kolejności;
-5. drzewa `FROM` są równoważne z zachowaniem ich grupowania.
-
-Podpis drzewa porządkuje kanonicznie dwoje dzieci każdego pojedynczego węzła `STREAM_ADD`, dlatego `a+b` może być równoważne `b+a`. Nie spłaszcza jednak drzewa i nie korzysta z łączności operatora. Jest to istotne dla trzech źródeł o różnych interwałach:
-
-```rql
-SELECT p[_] * q[_] + r[_] STREAM x1 FROM (p+q)+r
-SELECT p[_] * q[_] + r[_] STREAM x2 FROM (q+p)+r
-SELECT p[_] * q[_] + r[_] STREAM x3 FROM (r+q)+p
-```
-
-Zapytania `x1` i `x2` mogą współdzielić obliczenie, ponieważ zamieniają tylko dzieci tego samego wewnętrznego węzła. Zapytanie `x3` ma inne grupowanie i inny substrat pośredni; jego rytm uruchomienia może być inny, dlatego pozostaje niezależne.
-
-Kolejność wejścia jest również widoczna dla pełnego skanu i kolejności projekcji. Następujących par nie wolno scalać:
-
-```rql
-SELECT *          STREAM d1 FROM a+b
-SELECT *          STREAM d2 FROM b+a
-SELECT a[0], b[1] STREAM n1 FROM a+b
-SELECT b[1], a[0] STREAM n2 FROM b+a
-```
-
-### Zachowanie publicznego kontraktu
-
-Optymalizacja współdzieli wyłącznie wewnętrzne obliczenie. Każdy jawny strumień zachowuje własną nazwę, schemat i deskryptor, reguły, retencję, politykę storage oraz artefakty. Automatyczne nazwy pól mogą zatem nadal różnić się między `c1` i `c2`, mimo że ich dane są identyczne. Nie jest to pełny alias: żaden publiczny strumień nie znika z planu, IPC ani storage.
-
-Po utworzeniu wspólnego `STREAM_SELECT_*` kompilator usuwa osierocone substraty do punktu stałego. Podczas importu ad-hoc analiza jest ograniczona do nowych identyfikatorów, aby ponowna kompilacja nie przepisała strumieni już utworzonych w aktywnym planie.
-
-Przebieg działa po `resolveFieldReferences()` i `expandIndexWildcards()`, ale przed `localizeFieldOffsets()`. Dzięki temu podpis pola porównuje tożsamość źródła i jego indeks, a nie lokalny offset zależny od kolejności argumentów `a+b` lub `b+a`.
-
-Test `select_cse_commutative_add` sprawdza kształt planu oraz wykonanie. Obejmuje równoważne projekcje indeksowane i jawne listy pól, wartości NULL i ich metadane, osobne deskryptory publiczne, `SELECT *`, zmianę kolejności pól oraz dodatni i ujemny przypadek trzech źródeł. Test porównuje bajtowo dane równoważnych par i potwierdza różnicę wyników dla kontrprzykładów - patrz [Testy Integracyjne](../zalaczniki/testy-integracyjne.md).
+Każdy nazwany strumień zachowuje własną nazwę, deskryptor, reguły, ustawienia retencji i sposób zapisu. Nadal można odpytywać go osobno przez `xqry`. Przy dołączaniu zapytań ad hoc kompilator pozostawia istniejące strumienie bez zmian.
 
 ## Eliminacja duplikatów substratów
 
@@ -181,59 +135,11 @@ Czytelna nazwa rośnie wraz ze złożonością klauzuli `FROM` i jest jednocześ
 
 W programie zapytania macierzystego token operatora zastępowany jest tokenem `PUSH_STREAM` wskazującym na substrat.
 
-### Prawo wynoszenia wspólnego przesunięcia czasu przed przeplot
+### Przesunięcia w planie przeplotu
 
-> **ℹ️ Info** Polska nazwa jest świadomie opisowa i nie stanowi dosłownego tłumaczenia angielskiego terminu *matched interleave-shift factorization*, pozostawionego w angielskiej wersji dokumentacji.
+Przy przeplocie przesuniętych strumieni liczba substratów w planie może być mniejsza niż liczba operacji w `FROM`. Przebieg [`factorMatchedHashTimeMoves`](przebiegi-kompilacji.md#factormatchedhashtimemoves) może usunąć zbędne substraty. Kompilator zachowuje nazwane strumienie i substraty potrzebne pozostałym odbiorcom.
 
-Po wyodrębnieniu substratów i rozwiązaniu ich interwałów kompilator stosuje regułę algebraiczną:
-
-\\[
-(A > i) \mathbin{\\#} (B > k) \longrightarrow (A \mathbin{\\#} B) > (i+k),
-\qquad i\Delta_{a}=k\Delta_{b}
-\\]
-
-Warunek \\(i\Delta_{a}=k\Delta_{b}\\) oznacza, że oba argumenty przeplotu są przesunięte o ten sam czas fizyczny. Bez tego warunku przekształcenie nie jest równoważne i kompilator pozostawia pierwotny plan.
-
-Niech zredukowany stosunek \\(\Delta_a/\Delta_b\\) będzie równy \\(p/q\\). Ogon przeplotu chroni wszystkie fazy okresu \\(p+q\\), bo kompilator przegląda ten okres slot po slocie i bierze maksimum wymaganego opóźnienia - wzór i uzasadnienie w rozdziale [Formalne podstawy i dowody](../podstawy-matematyczne/formalne-podstawy-i-dowody.md).
-
-Przesunięcie jest opóźnieniem realizacji przyczynowej: przesuwa **początek logiczny** `O` o `N`, a swój ogon ustawia na \\(\max(0,W_S-N)\\) - nie zmienia ciągu rekordów i nie wstawia prefiksu. Dla \\(\Delta_c=\Delta_a\Delta_b/(\Delta_a+\Delta_b)\\) warunek dopasowania daje dokładnie:
-
-\\[
-\frac{i\Delta_a}{\Delta_c}
-=\frac{k\Delta_b}{\Delta_c}
-=i+k
-\\]
-
-Dlatego przesunięcie każdego wejścia odpowiada tej samej liczbie `i+k` slotów wyjścia i początek logiczny obu stron jest identyczny. **Ogony identyczne nie są.** Strona sfaktoryzowana czyta treść wprost z przeplotu, a strona niesfaktoryzowana - dopiero po własnym przesunięciu składowych, więc czeka dłużej:
-
-\\[
-W_{\mathrm{RHS}}=\max\left(0,\;W_{\varphi(A,B)}-(i+k)\right)\le W_{\mathrm{LHS}}
-\\]
-
-Reguła zachowuje więc emitowany ciąg, interwał i `origin=`, a `tail=` może **zmniejszyć**. Jest optymalizacją opóźnienia, nie przepisaniem neutralnym; pełny dowód i kontrprzykład: [Formalne podstawy i dowody](../podstawy-matematyczne/formalne-podstawy-i-dowody.md).
-
-Przed optymalizacją plan zawiera dwa substraty:
-
-```
-STREAM_TIMEMOVE_i_A = A > i
-STREAM_TIMEMOVE_k_B = B > k
-result = STREAM_TIMEMOVE_i_A # STREAM_TIMEMOVE_k_B
-```
-
-Po optymalizacji pozostaje jeden:
-
-```
-STREAM_HASH_A_B = A # B
-result = STREAM_HASH_A_B > (i + k)
-```
-
-Przebieg `factorMatchedHashTimeMoves()` nie usuwa jawnych strumieni użytkownika ani substratów używanych przez innych konsumentów. Wykonuje się przed deduplikacją, dzięki czemu ujawniony substrat `A # B` może zostać następnie współdzielony z innym równoważnym planem.
-
-Deklaracja dowolnej zmiennej `VAR` wyłącza R1 dla całego planu. Przeplot zachowuje wtedy ogon bez faktoryzacji, dzięki czemu odczyty `?VAR` i reguły `DO SET` zachowują swoje sloty. Szczegóły i regresję opisuje [przebieg `factorMatchedHashTimeMoves`](przebiegi-kompilacji.md#factormatchedhashtimemoves).
-
-Test `issue202_hash_shift_e2e` wykonuje obie strony tożsamości na niezależnych kopiach plikowych źródeł danych. Obie strony są tu sfaktoryzowane do tej samej postaci, więc porównanie jest pełne: bajtowo artefakty `matched` i `CC`, ich metadane z pominięciem zarezerwowanego nagłówka, pełna sekwencja wobec wzorca wyprowadzonego z okresu przeplotu `B,A,A` oraz równość deklaracji (`origin=3` przy zerowym ogonie - \\(\tau_3\\) nad przeplotem o ogonie 2 pochłania go w całości). Żadna strona nie emituje rekordów zastępczych. Osobno `computeRequiredCapacities()` przydziela źródłu deklarowanemu `N+1+2` rekordów historii: `N+1` na sam zakres odczytu oraz dwa na wyprzedzenie czoła deklaracji, którego adresowanie indeksem logicznym nie skraca.
-
-Test `r1_identity_nulls` sprawdza tę samą tożsamość dla stosunku \\(\Delta_a/\Delta_b=3/2\\), który wymaga maksimum fazowego \\(H_{a,b}=2\\), chociaż pierwsza faza wymaga tylko jednego slotu. Porównuje przepisany plan, zablokowaną przed przepisaniem lewą stronę i jawną prawą stronę. Plan przepisany i jawna prawa strona są równe w pełni. Lewa strona **zablokowana** przed przepisaniem ma ten sam początek logiczny i tę samą treść, ale ogon ściśle większy - porównanie obejmuje wspólny prefiks payloadu i mapy `NULL`, a osobna asercja wymaga, żeby strona sfaktoryzowana była ściśle dłuższa. Niepusty, okresowy rekord w całości `NULL` chroni przed ukryciem błędnego ogona przez brak danych. Testy jednostkowe kompilatora obejmują również stosunki \\(3/5\\), \\(7/11\\) i \\(160/147\\).
+Sprawdź w [wydruku planu](debugowanie-kompilacji.md), które strumienie czytają instrukcje `PUSH_STREAM`. Oznaczenia `origin=` i `tail=` przy wyniku pozwalają ustalić, kiedy pojawi się pierwszy rekord.
 
 ### Algorytm deduplikacji
 
@@ -282,11 +188,7 @@ Deduplikacja następuje po ustaleniu interwałów i wyniesieniu wspólnych przes
 
 </div>
 
-Wyniesienie wspólnego przesunięcia czasu przed przeplot i deduplikacja muszą nastąpić po rozwiązaniu interwałów, ponieważ obie operacje je porównują. Deduplikacja następuje po przepisaniu algebraicznym, aby mogła scalać ujawnione przez nie substraty przeplotu.
-
-Współdzielenie obliczeń `SELECT` następuje dopiero po rozwiązaniu referencji i rozwinięciu `[_]`, ponieważ porównuje gotowe programy pól. Musi jednak poprzedzać lokalizację offsetów, aby równoważne źródła nie wyglądały na różne wyłącznie z powodu kolejności w lokalnym buforze wejściowym.
-
-Każdy przebieg przepisujący (`factorMatchedHashTimeMoves`, `deduplicateSubstrats`, `shareEquivalentSelectComputations`) jest otoczony kontrolą `verifyUserFieldNamesPreserved()`. Nazwy pól publicznych strumieni są częścią deskryptora `.desc` i nie mogą zmienić się wskutek optymalizacji. Ogon jest liczony dopiero dla ostatecznego planu. Końcowe sortowanie topologiczne jest bezwarunkowe, ponieważ wcześniejsze sortowanie po interwale może umieścić szybszego konsumenta `#` przed jego producentami.
+Po optymalizacji nazwy pól strumieni publicznych muszą nadal zgadzać się z deskryptorami `.desc`. Kompilator oblicza ogony dla ostatecznego planu. Końcowe sortowanie topologiczne ustawia producentów przed ich konsumentami.
 
 ### Efekt w grafie zależności
 

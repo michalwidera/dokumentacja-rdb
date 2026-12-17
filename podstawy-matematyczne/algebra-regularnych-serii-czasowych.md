@@ -86,24 +86,7 @@ m_n=c_{\left\lceil nr/\Delta_c\right\rceil},\qquad
 
 Przy \\(r=\Delta_c\\) zachowujemy wszystkie rekordy. Przy \\(r>\Delta_c\\) wybieramy z C tylko część z nich. Jeżeli C jest sumą A i B, to dla \\(r=\Delta_a\\) pola pochodzące z A odtwarzają kolejne rekordy A. Aby otrzymać samą składową A, trzeba jeszcze wybrać te pola na liście `SELECT`.
 
-Wykonanie przyczynowe rozszerza matematyczny strumień S = (s<sub>n</sub>, ∆) o **początek logiczny** O<sub>S</sub> ∈ ℕ oraz **ogon startowy** W<sub>S</sub> ∈ ℕ. Początek logiczny wskazuje indeks pierwszego rekordu, który w ogóle istnieje, a ogon określa, przez ile kolejnych slotów istniejący rekord nie jest jeszcze gotowy. Żaden z tych slotów nie jest rekordem: silnik nie wstawia zer ani zastępczych rekordów all-null.
-
-\\[
-\widehat{S} := \left((s_n,\Delta),O_S,W_S\right)
-\\]
-
-Operację przesunięcia definiujemy jako odczyt starszego indeksu: rekord wynikowy \\(n\\) niesie treść rekordu \\(n-m\\) producenta. W realizacji przyczynowej:
-
-\\[
-O_{\tau_m(S)}=O_S+m,
-\qquad
-W_{\tau_m(S)}=\max(0,W_S-m),
-\qquad m\in\mathbb{N}
-\\]
-
-Przesunięcie nie odrzuca elementów źródła i nie wytwarza prefiksu. Przenosi opóźnienie do początku logicznego, a odczyt starszego rekordu może pochłonąć część ogona producenta. Kompilator raportuje obie wielkości jako `origin=` i `tail=`. Runtime nie emituje rekordów w żadnym ze slotów milczenia, których jest `origin + tail`. Szczegóły: [Ogony, początki logiczne i obserwowalność operatorów](ogony-i-obserwowalnosc-operatorow.md).
-
-Operację przesunięcia oznaczać będę za pomocą >.
+Przesunięcie `S > m` dla nieujemnej liczby całkowitej `m` zachowuje interwał i kolejność rekordów. Rekord wynikowy o indeksie `n` zawiera rekord źródłowy o indeksie `n-m`. Na przykład przy `S > 2` rekord źródłowy 0 pojawia się pod indeksem 2. Silnik pozostawia wcześniejsze sloty puste. Oznaczenia `origin=` i `tail=` w planie wyjaśnia rozdział [Ogony, początki logiczne i obserwowalność operatorów](ogony-i-obserwowalnosc-operatorow.md).
 
 Ostatnią operacją w ramach zdefiniowanej algebry jest operacja agregacji i serializacji – w skrócie Agse. O ile wydaje się że to dwie oddzielne operacje, zdefiniowałem dwuargumentowy operator implementujący logikę ruchomego okna danych. Pierwszym argumentem jest skok okna, drugim jest jego szerokość. Skok jest liczbą naturalną o ile ruchome okno danych należy przesunąć nad strumieniem. Zakładamy że źródłowy strumień danych rozbity zostaje względem schematu danych, modyfikując jego szybkość napływu. Szerokość okna jest liczbą całkowitą, różną od zera. Wartości ujemne szerokości przenoszą kolejność tworzonych elementów w odbiciu lustrzanym. Wartości dodatnie – zachowują sekwencyjny charakter tworzonych ruchomych okien danych.
 

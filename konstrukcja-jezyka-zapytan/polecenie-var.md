@@ -165,7 +165,7 @@ Reguła `cycle` wykrywa zbocze: w slocie włączenia `COMP` nadal ma wartość 0
 
 `short_cycling` również czyta stan sprzed slotu: siódmy cykl jest widoczny w warunku od następnego slotu. Zrzut `-60 TO 0` obejmuje 60 wcześniejszych rekordów i nie obejmuje rekordu wyzwalającego. Przykład pokazuje stan planu; nie wysyła polecenia do fizycznej sprężarki.
 
-Zapisz wybrany kompletny plan w osobnym pliku i sprawdź go poleceniem `xretractor -c plan.rql`. Kompilacja nie wymaga istnienia źródeł; wykonanie wymaga wskazanych plików i katalogu wyników. Przykłady są syntetyczne i nie pochodzą z korpusu uc01-uc08 używanego w pracy DEBS.
+Zapisz wybrany kompletny plan w osobnym pliku i sprawdź go poleceniem `xretractor -c plan.rql`. Kompilacja nie wymaga istnienia źródeł; wykonanie wymaga wskazanych plików i katalogu wyników. Przykłady są syntetyczne.
 
 ## Typowanie i NULL
 

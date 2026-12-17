@@ -287,139 +287,9 @@ c_{n} = \left( b_{\left\lfloor n\Delta_{a}/\Delta_{b} \right\rfloor},\ a_{n} \ri
 
 Oba strumienie niosą ∆<sub>c</sub> = ∆<sub>a</sub>. Pokrywają się więc z dokładnością do kolejności sklejonych atrybutów. ∎
 
-### Metoda dopasowania przeplotu
+### Kolejność argumentów przeplotu
 
-Operacja przeplotu nie jest w ogólności przemienna: ponieważ 0 < z < 1, w punkcie n = 0 zawsze zachodzi gałąź równości w definicji przeplotu, więc strumień φ(A, B) zaczyna się od elementu b₀, a strumień φ(B, A) – od elementu a₀. Przeplot jest jednak ekwiwariantny względem przesunięć czasowych dopasowanych do temp strumieni – co jest cenne w optymalizacji planów zapytań.
-
-W realizacji przyczynowej strumień ma postać \\(\widehat{S}=((s_n,\Delta),W_S)\\), gdzie \\(W_S\\) jest ogonem startowym.
-
-Ogon przeplotu o interwale \\(\Delta_c=\Delta_a\Delta_b/(\Delta_a+\Delta_b)\\) wynika z definicji operatora.
-
-Rekord \\(i\\) strumienia \\(\varphi(A,B)\\) niesie treść rekordu \\(j(i)\\) jednej ze składowych - tej, którą w slocie \\(i\\) wybiera definicja przeplotu. Oznaczmy przez \\(\Delta_{s(i)}\\) i \\(W_{s(i)}\\) interwał oraz ogon wybranej składowej. Rekord \\(j(i)\\) jest określony w chwili \\(\bigl(j(i)+1+W_{s(i)}\bigr)\Delta_{s(i)}\\), a slot \\(i\\) konsumenta kończy się w chwili \\((i+1+W)\Delta_c\\). Warunek przyczynowości dla każdego \\(i\\):
-
-\\[
-W\ge
-\left\lceil\frac{\bigl(j(i)+1+W_{s(i)}\bigr)\Delta_{s(i)}}{\Delta_c}\right\rceil
--1-i
-\\]
-
-Niech \\(\Delta_a/\Delta_b=p/q\\), gdzie \\(p,q\in\mathbb{N}_{>0}\\) i \\(\gcd(p,q)=1\\). Zarówno wybór składowej, jak i reszta wyznaczająca \\(j(i)\\) powtarzają się z okresem \\(p+q\\), więc maksimum prawej strony po **jednym** okresie jest maksimum po wszystkich rekordach:
-
-\\[
-W_{\varphi(A,B)}
-=\max_{0\le i<p+q}\left(
-\left\lceil\frac{\bigl(j(i)+1+W_{s(i)}\bigr)\Delta_{s(i)}}{\Delta_c}\right\rceil
--1-i
-\right)
-\\]
-
-Wzór jest **dokładny**: nie zawyża ani nie zaniża granicy zdarzeniowej. Okresowość wymagań oznacza, że maksimum po \\([0,\,p+q)\\) jest takie samo jak po każdym pełnym okresie od dowolnego progu, także początku logicznego strumienia.
-
-Dla \\(L=p+q\\) i nieujemnych ogonów \\(W_A,W_B\\) to maksimum ma **postać zamkniętą**:
-
-\\[
-W_{\varphi(A,B)}
-=\max\left(
-\left\lceil\frac{W_A L}{q}\right\rceil,\;
-\left\lceil\frac{(1+W_B)L+p-1}{p}\right\rceil-1
-\right)
-\\]
-
-Aby ją wyprowadzić, rozpatrujemy pozycje rekordów każdej składowej w przeplocie:
-
-\\[
-r_A(j)=\left\lceil\frac{(j+1)L}{q}\right\rceil-1,
-\qquad
-r_B(k)=\left\lfloor\frac{kL}{p}\right\rfloor
-\\]
-
-Po podstawieniu \\(r_A(j)\\) do warunku dostępności otrzymujemy różnicę dwóch sufitów. Jej maksimum wynosi \\(\lceil W_A L/q\rceil\\) i jest osiągane przy \\(j=q-1\\), w ostatnim slocie okresu. Dla B wymaganie ma postać \\(\lceil(k+1+W_B)L/p\rceil-1-\lfloor kL/p\rfloor\\). Ponieważ \\(\gcd(L,p)=1\\), reszta \\(kL\bmod p\\) przebiega wszystkie wartości od 0 do \\(p-1\\). Maksimum wypada przy reszcie \\(p-1\\) i daje drugi człon wzoru. Dotyczy to również \\(p=1\\), gdy jedyną resztą jest 0.
-
-Równość z maksimum fazowym formalizuje `exactInterleaveTail_closed` w `InterleaveTailExact.lean`; `exactInterleaveTail_exact` stwierdza, że maksimum jest najmniejszym ogonem spełniającym warunek dostępności od dowolnego progu. `HashStartupLatency()` liczy postać zamkniętą dla każdego okresu, bez jego przeglądania. Dla zerowych ogonów wejść otrzymujemy \\(W_{\varphi(A,B)}=\lceil(L-1)/p\rceil\\).
-
-Przesunięcie \\(\tau_m\\) nie zmienia emitowanego ciągu rekordów, ale zmienia **indeks**, pod którym ten ciąg się pojawia: rekord \\(n\\) niesie treść rekordu \\(n-m\\). Rekordy o indeksie mniejszym od \\(O_S+m\\) nie mają definicji, więc
-
-\\[
-O_{\tau_m(S)}=O_S+m,
-\qquad
-W_{\tau_m(S)}=\max\left(0,\;W_S-m\right)
-\\]
-
-Ogon **maleje**: rekord \\(n-m\\) jest starszy od bieżącego, więc dostępny tym bardziej - deficyt slotu wynosi \\(W_S-m\\) i jest stały. Szczegóły i pomiar: [Ogony, początki logiczne i obserwowalność operatorów](ogony-i-obserwowalnosc-operatorow.md).
-
-> **✅ Uwaga**
->
-> **Twierdzenie (R1, przemienność przesunięcia z przeplotem).** Jeśli liczby i, k ∈ ℕ wybrano tak, że i·∆<sub>a</sub> = k·∆<sub>b</sub> (oba argumenty przesunięte o ten sam czas), to przeplot strumieni przesuniętych i przeplot strumieni pierwotnych przesunięty o sumę tych liczb mają **ten sam ciąg rekordów, ten sam interwał i ten sam początek logiczny**. Ich ogony spełniają nierówność - strona sfaktoryzowana nigdy nie jest późniejsza.
-
-Formalnie, dla \\(L:=i+k\\):
-
-\\[
-\operatorname{Obs}\Bigl(\varphi\bigl(\tau_{i}(A),\tau_{k}(B)\bigr)\Bigr)
-=\operatorname{Obs}\Bigl(\tau_{i+k}\bigl(\varphi(A,B)\bigr)\Bigr),
-\qquad i\Delta_{a}=k\Delta_{b},\quad i,k\in\mathbb{N}
-\\]
-
-\\[
-W_{\mathrm{RHS}}=\max\left(0,\;W_{\varphi(A,B)}-L\right)\le W_{\mathrm{LHS}}
-\\]
-
-gdzie \\(\operatorname{Obs}\\) jest częścią wartościową obserwacji (interwał, początek logiczny, ciąg rekordów z mapą `NULL`, deskryptor, ślad luk, polityka materializacji) - patrz [Ogony, początki logiczne i obserwowalność operatorów](ogony-i-obserwowalnosc-operatorow.md).
-
-**Dowód.**
-
-*Interwał.* Obie strony powstają z tego samego przeplotu, więc mają \\(\Delta_c=\Delta_a\Delta_b/(\Delta_a+\Delta_b)\\).
-
-*Krok pomocniczy.* Z założenia \\(i\Delta_a=k\Delta_b\\) wynika
-
-\\[
-\frac{i\Delta_a}{\Delta_c}
-=\frac{i\Delta_a(\Delta_a+\Delta_b)}{\Delta_a\Delta_b}
-=\frac{i\Delta_a}{\Delta_b}+i
-=k+i
-=L\in\mathbb{N},
-\\]
-
-i symetrycznie \\(k\Delta_b/\Delta_c=L\\). Przesunięcie każdego argumentu o jego własną liczbę slotów odpowiada więc **tej samej** liczbie \\(L\\) slotów wyniku.
-
-*Ciąg rekordów i początek logiczny.* W jednym okresie przeplot pobiera \\(i\\) rekordów z A i \\(k\\) rekordów z B, wypełniając dokładnie \\(L=i+k\\) slotów C. Przesunięcie A o \\(i\\) i B o \\(k\\) przesuwa zatem próg odwzorowania obu składowych o dokładnie \\(L\\) slotów wyniku, nie zmieniając ich wzajemnej fazy: \\(O_{\mathrm{LHS}}=O_{\varphi(A,B)}+L=O_{\mathrm{RHS}}\\). Treść rekordu o danym indeksie logicznym jest po obu stronach ta sama, bo wybór składowej zależy wyłącznie od fazy, a ta jest niezmieniona.
-
-*Ogony.* Niech \\(s(n)\in\\{A,B\\}\\) oznacza składową wybraną w fazie \\(n\\), a \\(j(n)\\) jej indeks. Oznaczmy przesunięcia przez \\(t_A=i\\) i \\(t_B=k\\). Po przesunięciu ogon składowej wynosi \\(W_s^{\prime}=\max(0,W_s-t_s)\ge W_s-t_s\\). Nie zmieniają się interwały ani wybór składowej i jej indeks w danej fazie przeplotu. Niech \\(R_n\\) będzie wymaganiem dostępności z powyższego wzoru fazowego dla ogonów \\(W_A,W_B\\), a \\(R_n^{\prime}\\) wymaganiem dla \\(W_A^{\prime},W_B^{\prime}\\). Z kroku pomocniczego mamy \\(t_s\Delta_s/\Delta_c=L\in\mathbb{N}\\) dla obu składowych. Monotoniczność sufitu i jego zgodność z przesunięciem o całkowite \\(L\\) dają w każdej fazie:
-
-\\[
-\begin{aligned}
-R_n^{\prime}
-&=\left\lceil
-\frac{(j(n)+1+W_{s(n)}^{\prime})\Delta_{s(n)}}{\Delta_c}
-\right\rceil-1-n\\\\
-&\ge\left\lceil
-\frac{(j(n)+1+W_{s(n)}-t_{s(n)})\Delta_{s(n)}}{\Delta_c}
-\right\rceil-1-n
-=R_n-L.
-\end{aligned}
-\\]
-
-Maksimum bierzemy po tym samym pełnym okresie \\(p+q\\), ponieważ przesunięcia nie zmieniają stosunku interwałów. Korzystając dodatkowo z nieujemności ogonów, otrzymujemy:
-
-\\[
-W_{\mathrm{LHS}}
-\ge\max\left(0,\max_{0\le n<p+q}R_n-L\right)
-=\max\left(0,W_{\varphi(A,B)}-L\right)
-=W_{\mathrm{RHS}}.
-\\]
-
-Postać zamknięta jest równa maksimum fazowemu dla każdego okresu, więc powyższy argument obejmuje wszystkie stosunki interwałów. ∎
-
-> **⚠️ Zakres twierdzenia**
->
-> Równość ogonów **nie zachodzi**. Kontrprzykład: \\(\Delta_a=1/10\\), \\(\Delta_b=1/5\\), \\(W_A=W_B=0\\), \\(W_{\varphi(A,B)}=2\\), \\(i=2\\), \\(k=1\\), \\(L=3\\). Wtedy \\(W_{\mathrm{LHS}}=2\\), a \\(W_{\mathrm{RHS}}=\max(0,2-3)=0\\). Strona niesfaktoryzowana czyta składowe **po** ich własnym przesunięciu, więc na tę samą treść czeka dłużej; strona sfaktoryzowana czyta ją wprost z przeplotu.
->
-> Konsekwencja praktyczna: reguła przepisywania \\(\varphi(\tau_i(A),\tau_k(B))\to\tau_{i+k}(\varphi(A,B))\\) jest **optymalizacją opóźnienia**, a nie przepisaniem neutralnym. Zachowuje całą część wartościową obserwacji i nigdy nie emituje rekordu przed określeniem jego zależności, ale wynik jest gotowy wcześniej.
->
-> W RQL zachowanie wartości przy skróceniu ogona zależy od tego, czy wynik rekordu zależy tylko od odczytywanych rekordów. Odczyt `?VAR` zależy również od poprzednich slotów, więc kompilator pomija R1 w całym planie z dowolną deklaracją `VAR`. Dotyczy to także planu, w którym regułę `DO SET` można dołączyć później. Zobacz [Przebiegi kompilacji](../kompilacja-zapytan/przebiegi-kompilacji.md#factormatchedhashtimemoves).
->
-> Regresje strzegące tego zakresu: `it_r1_identity_nulls`, `it_optimizer_ablation-factor-name-collision-semantic`.
-
-W kompilatorze dodatkowe niezmienniki zachowują nazwy pól publicznych strumieni, mapy wartości pustych i politykę materializacji.
+Przeplot zależy od kolejności argumentów. Dla strumieni zaczynających się od indeksu 0 pierwszy rekord `A # B` pochodzi z B, a pierwszy rekord `B # A` z A.
 
 ## Dlaczego to ma znaczenie
 
@@ -427,7 +297,7 @@ Przedstawione własności określają granice poprawnych przekształceń strumie
 
 * **Twierdzenia 1 i 2** uzasadniają pokrycie pozycji próbek przez przeplot oraz odzyskanie obu składowych przez rozplątanie, z zachowaniem kolejności każdej z nich.
 * **Wariant wymierny** pozwala obliczać odwzorowania indeksów dokładnie. Implementacja musi dodatkowo kontrolować zakres reprezentacji liczbowej.
-* **Własności operatorów** określają dozwolone przepisania i ograniczenia interpretacji. W szczególności R1 zachowuje część wartościową obserwacji, ale może skrócić ogon startowy, a przeplot nie zachowuje ogólnego porządku zdarzeń między składowymi.
+* **Kolejność** ma znaczenie przy interpretacji wyniku. Zamiana argumentów sumy zmienia kolejność pól. Przeplot zachowuje kolejność rekordów w każdej składowej, ale może zmienić kolejność zdarzeń pochodzących z różnych źródeł.
 
 Dział matematyki, w którym osadzone są te równania, to teoria układów pokrywających [\[4\]](../literatura.md#4) w obszarze teorii liczb. Historyczne wyprowadzenie metody przedstawia praca [Deterministyczna metoda przetwarzania ciągów danych](https://www.academia.edu/1840563/Deterministyczna_metoda_przetwarzania_ciagow_danych) [\[3\]](../literatura.md#3).
 
@@ -437,7 +307,7 @@ Dział matematyki, w którym osadzone są te równania, to teoria układów pokr
 
 ## Związek dowodów z implementacją
 
-Dowody matematyczne dotyczą modelu operatorów. Ich formalizacja w Lean oraz testy silnika tworzą kolejne poziomy weryfikacji o różnym zakresie. Źródła znajdują się w katalogu [`math_proofs`](https://github.com/michalwidera/retractordb/tree/master/math_proofs) repozytorium kodu; [instrukcja projektu Lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/README.md) opisuje przygotowanie narzędzi, sprawdzanie dowodów i generowanie dokumentów Verso.
+Tabela wskazuje pliki Lean z dowodami własności omówionych w tym rozdziale. Testy silnika porównują działanie wybranych funkcji C++ z modelem na konkretnych danych.
 
 | Własność | Formalizacja w `math_proofs/Profs/` |
 | --- | --- |
@@ -445,20 +315,13 @@ Dowody matematyczne dotyczą modelu operatorów. Ich formalizacja w Lean oraz te
 | Podział pozycji i odwzorowania rozplątania | [BeattyPartition.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/BeattyPartition.lean), [Deinterleave.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/Deinterleave.lean) |
 | Dokładna odwracalność | [ExactInvertibility.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/ExactInvertibility.lean) |
 | Kontrprzykład dla porządku zdarzeń i przemienność sumy | [EventOrder.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/EventOrder.lean), [SumCommutativity.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/SumCommutativity.lean) |
-| Dopasowane przesunięcia R1 i realizacja przyczynowa | [ShiftMatching.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/ShiftMatching.lean), [CausalShift.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/CausalShift.lean) |
-| Okresowość, minimalność i postać zamknięta ogona przeplotu | [InterleaveTailExact.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/InterleaveTailExact.lean) |
-| Początki i minimalne ogony sumy, różnicy, rozplotu, AGSE, projekcji i okna rekordowego | [StartupBoundaries.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/StartupBoundaries.lean) |
-| Złożenie reguł początku i ogona dla grafu planu, z instancjami dla operatorów | [PlanComposition.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/PlanComposition.lean), [PlanInstances.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/PlanInstances.lean) |
-| Zachowanie wartości po podstawieniu podplanu, w tym przy R1 | [PlanValues.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/PlanValues.lean) |
 | Odwzorowanie funkcji `SOperations.hpp` w arytmetyce maszynowej | [CppArith.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/CppArith.lean), [EngineRules.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/EngineRules.lean) |
-
-Na poziomie całego planu `plan_defined_iff_origin` opisuje dziedzinę rekordów, a `plan_rules_least` daje najmniejsze dopuszczalne ogony. `plan_tail_mono` stwierdza, że zwiększenie ogonów źródłowych nie skraca ogonów planu. W modelu rekord `n` jest gotowy w chwili `(n+1+W)·Δ` dla ogona `W` i interwału `Δ`. Twierdzenia `plan_substitution` i `r1_plan_admissible` przenoszą zachowanie wartości oraz niewydłużanie ogona na dalsze węzły, w tym na wyjścia publiczne. Zakładają `EvalLocal`, czyli zależność wartości rekordu wyłącznie od jego odczytów, oraz zgodność niezmienionych węzłów obu planów.
 
 Przepisania w `EngineRules.lean` odtwarzają działania wybranych funkcji C++ w sprawdzanej arytmetyce `int`, `int64` i `__int128`. Twierdzenia dla tych przepisań dają wynik zgodny z modelem przy podanych założeniach, m.in. dodatnich znormalizowanych interwałach i indeksach z zakresu `int`. Uwzględniają nasycenie do `INT64_MAX` tam, gdzie stosuje je C++. Twierdzenia łączące rozplot z modelem afinicznym obowiązują nad każdym wejściem przyjętym przez kompilator. Kompilator nadaje wynikowi rozplotu interwał `s·o/(o-s)`, gdzie `s` to interwał wejścia, a `o` argument, i odrzuca plan, gdy `o ≤ s`; `dehash_interval_inverse` dowodzi, że z tej reguły wynika zależność interwałów charakterystyczna dla przeplotu. To, że kompilator stosuje tę regułę, potwierdza test `ProofOracle.dehash_interval_inverse`, nie dowód.
 
 1. **Sprawdzenie w Lean.** Polecenie `lake build Profs` uruchomione w `math_proofs` sprawdza dowody. `./render.sh` uruchamia także kontrolę zależności twierdzeń z `Profs.*` od aksjomatów. Dozwolone są `propext`, `Classical.choice` i `Quot.sound`. Dowód podziału dodatnich pozycji korzysta z uogólnionego twierdzenia Rayleigha z Mathlib i obejmuje wymierny przypadek potrzebny przeplotowi.
 2. **Generowanie wyroczni.** `./gen-oracle.sh` uruchamia `profs_oracle` i zapisuje tablice oraz skróty źródeł i wersji narzędzi w `test/UnitTest/proofOracle.hpp`. Tablice pochodzą z definicji modelu oraz z przepisań maszynowych. Zawierają małe wartości i punkty graniczne, m.in. przy `INT_MAX` i `INT64_MAX`. Wiersze, dla których model daje `none`, są oznaczone i test nie wywołuje dla nich funkcji C++.
-3. **Porównanie z C++.** `ut_proofOracle` sprawdza tablice względem funkcji z `SOperations.hpp`, harmonogram emisji oraz skutki R1 na wyjściach skompilowanych planów. Zgodność przepisań z kodem C++ i Boost opiera się na ich przeglądzie oraz testach skończonego zbioru przypadków.
+3. **Porównanie z C++.** Test `ut_proofOracle` porównuje wyniki funkcji z `SOperations.hpp` z tablicami dla skończonego zbioru przypadków.
 4. **Kontrola aktualności.** `proof_drift` sprawdza skróty wejść wyroczni i mapowanie twierdzeń na testy lub jawne oznaczenia zakresu. Po zmianie dowodów lub wersji narzędzi trzeba wygenerować wyrocznię ponownie. [Manifest dowodów](https://github.com/michalwidera/retractordb/blob/master/test/proof_manifest.tsv).
 
 Dowody dotyczą modelu planu i przepisań wybranych funkcji. Implementacje przebiegów kompilatora i pętli wykonania, stan `VAR`, zmiany ad hoc, przeładowanie planu, retencja oraz opóźnienia zegara i odczytów `DEVICE` wykraczają poza ten model. Zgodność deskryptorów, map `NULL`, luk, materializacji i pozostałych ścieżek wykonania C++ wymaga oddzielnych kontroli jednostkowych i integracyjnych. Ich rolę oraz odróżnienie opisu pokrycia od wyniku uruchomienia przedstawiają [Testy integracyjne](../zalaczniki/testy-integracyjne.md).
