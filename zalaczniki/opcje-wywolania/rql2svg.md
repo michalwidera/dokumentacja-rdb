@@ -17,7 +17,7 @@ rql2svg demo/plan.rql --cards --outfile plan.svg
 
 Otwórz `plan.svg` w przeglądarce. Zielone koło oznacza źródło `src`, z którego co pół sekundy przychodzi jedna próbka (`Δ = 1/2`). Karta pod węzłem `dst` pokazuje wyrażenie `a*2`, które podwaja wartość wejściową. Interwał wyniku pozostaje taki sam.
 
-![Plan od źródła src do wyniku dst z interwałem 1/2 i kartą pola a*2](../../assets/rql2svg-plan.svg)
+<figure><img src="../../assets/rql2svg-plan.svg" alt="Plan zapytania wygenerowany przez rql2svg: zielone źródło src o interwale 1/2 zasila strumień wynikowy dst z kartą pola a*2"><figcaption><p>Plan zapytania z przykładu <code>demo/plan.rql</code> wygenerowany poleceniem <code>rql2svg --cards</code></p></figcaption></figure>
 
 W [przykładzie z trzema źródłami](../../kompilacja-zapytan/debugowanie-kompilacji.md#plan-zapytania-w-svg) możesz porównać rysunek z tekstowym planem i sprawdzić, które strumienie zasilają wynik.
 

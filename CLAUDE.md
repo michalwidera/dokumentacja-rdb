@@ -19,7 +19,7 @@ The table of contents is defined in [SUMMARY.md](SUMMARY.md). Images and assets 
 cargo install mdbook mdbook-mermaid
 
 # Local preview
-mdbook-mermaid install .   # copies mermaid.min.js + mermaid-init.js (gitignored)
+mdbook-mermaid install .   # copies mermaid.min.js (gitignored); keeps tracked mermaid-init.js
 mdbook serve               # http://localhost:3000 with live reload
 
 # Build only
@@ -104,7 +104,7 @@ Further rules:
 | `book.toml` | mdBook config: title, language, MathJax, Mermaid, GitHub edit links |
 | `SUMMARY.md` | Table of contents (mdBook format) |
 | `.github/workflows/deploy.yml` | CI: installs mdBook + mdbook-mermaid, builds, deploys to GitHub Pages; also renders `book/retractordb.pdf` and `book/retractordb.epub` via Pandoc from the same preprocessed `SUMMARY.md`-ordered Markdown (skip both with a `[skippdf]` commit message tag, which restores the previous deployment's copies instead) |
-| `.gitignore` | Excludes `book/`, `mermaid.min.js`, `mermaid-init.js` |
+| `.gitignore` | Excludes `book/` and `mermaid.min.js` (`mermaid-init.js` is tracked with the mdBook 0.5 theme-switch fix) |
 | `migrate_to_mdbook.py` | One-time migration script (GitBook → mdBook); idempotent, safe to re-run |
 
 ## RetractorDB Architecture (Documentation Subject)

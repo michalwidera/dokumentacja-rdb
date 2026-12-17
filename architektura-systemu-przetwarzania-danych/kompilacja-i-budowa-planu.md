@@ -2,7 +2,7 @@
 
 Proces kompilacji odbywa się przed każdym uruchomieniem procesu xretractor, o ile podano plik z sekwencją poleceń i zapytań. Argument ten jest wymagany w trybie `-c` (tylko kompilacja) - bez niego nie ma czego kompilować; w trybie przetwarzania jego pominięcie uruchamia [tryb bezczynny](schemat-architektury.md), w którym etap kompilacji jest w całości pomijany. W oparciu o przepływ przedstawiony na Rys. 14 przygotowałem opis procesu Rys. 26 realizujący proces kompilacji w trybie rozwojowym. Samą kompilację można wywołać niezależnie od działających instancji. W trybie wykonania ponowne użycie tej samej nazwy instancji jest odrzucane, ale inna nazwa uruchamia osobny plan, o ile magistrala nie wykryje kolizji jego strumieni, plików magazynu lub licznika rotacji.
 
-<figure><img src="../assets/schemat_procesu_kompilacji.png" width="100%" alt=""><figcaption><p>Rys. 26. Proces kompilacji</p></figcaption></figure>
+<figure><img src="../assets/schemat_procesu_kompilacji.png" width="100%" alt="Schemat procesu kompilacji: plik RQL wchodzi do xretractor (1), który generuje przerywanymi ścieżkami tekstowy plan zapytania (.txt) oraz plik .DOT przekazywany do Graphviz"><figcaption><p>Rys. 26. Proces kompilacji</p></figcaption></figure>
 
 Jako przykładowy plik przeznaczony do kompilacji przyjmiemy plik query.rql o następującej zawartości:
 
@@ -38,7 +38,7 @@ $ xretractor -c -d -f -t -s query.rql > out.dot && dot -Tsvg out.dot -o out.svg
 
 Zakładając że w środowisku uruchomieniowym masz zainstalowany program dot z pakietu graphivz wygenerujesz tym poleceniem plik graficzny przedstawiający odpowiedź systemu w postaci grafu.
 
-<figure><img src="../assets/graf_plan_zapytania.svg" data-pdf-width="60%" alt=""><figcaption><p>Rys. 27. Graficzna reprezentacja planu zapytania</p></figcaption></figure>
+<figure><img src="../assets/graf_plan_zapytania.svg" data-pdf-width="60%" alt="Graf planu zapytania dla core0 i str1: artefakt str1 (interval=1/10, origin=2) z programem strumienia STREAM_TIMEMOVE 2 i programem pola dodającym 1 odwołuje się do deklaracji binarnej core0"><figcaption><p>Rys. 27. Graficzna reprezentacja planu zapytania</p></figcaption></figure>
 
 System RetractorDB potrafi wygenerować rysunek jako odpowiedź na jeden ze zleconych ciągów przetwarzania danych. Prezentacja graficzna jest najbardziej odpowiednia w przypadku tworzenia i przedstawiania grafów przetwarzania danych. Niestety czytelność ucierpi w przypadku bardzo skomplikowanych schematów.
 

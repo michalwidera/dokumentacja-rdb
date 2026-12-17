@@ -47,7 +47,7 @@ $ xretractor -c qplan3.rql -f -p -d > out.dot && dot -Tsvg out.dot -o out.svg
 
 W pliku out.svg zobaczymy następujący plan realizacji zapytania (Rys. 53):
 
-<figure><img src="../../assets/plan_zapytania_agse.png" alt=""><figcaption><p>Rys. 53. Plan realizacji zapytania po kompilacji AGSE</p></figcaption></figure>
+<figure><img src="../../assets/plan_zapytania_agse.png" alt="Graf planu serializacji AGSE: strumień wynikowy str3 (interval=1/2, pole C_0 typu BYTE) skierowany krawędzią do deklaracji źródłowej (interval=1/1, dwa pola BYTE: a i b)"><figcaption><p>Rys. 53. Plan realizacji zapytania po kompilacji AGSE</p></figcaption></figure>
 
 Ze strumienia źródłowego, w którym co sekundę przychodzą dane zawierające dwa bajty – tworzony jest strumień danych w którym co pół sekundy pojawia się jeden bajt.
 
@@ -125,7 +125,7 @@ Zaprezentowano tutaj najbardziej podstawowy przykład zastosowania operatora ruc
 
 Historyczny zapis eksperymentu poniżej pokazuje serializację i odwracanie pól; nie obejmuje dodanego wyżej wyrównania fazy `>1`:
 
-<figure><img src="../../assets/agse-example.svg" alt=""><figcaption><p>Animacja. Zapis sesji eksperymentu z serializatorem AGSE</p></figcaption></figure>
+<figure><img src="../../assets/agse-example.svg" alt="Animowany zapis sesji terminala w tmux ilustrujący eksperyment z serializacją AGSE i odwracaniem kolejności pól"><figcaption><p>Animacja. Zapis sesji eksperymentu z serializatorem AGSE</p></figcaption></figure>
 
 </div>
 

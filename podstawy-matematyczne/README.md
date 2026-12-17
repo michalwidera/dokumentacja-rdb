@@ -29,7 +29,7 @@ _{n=1}^{\infty }=\left\lfloor q\right\rfloor ,\left\lfloor 2q\right\rfloor
 
 dokonują podziału zbioru dodatnich liczb całkowitych.
 
-<figure><img src="../assets/zbiory_rozlaczne_beatya.png" alt=""><figcaption><p>Rys. 1. Reprezentacja graficzna pojęcia zbiorów rozłącznych</p></figcaption></figure>
+<figure><img src="../assets/zbiory_rozlaczne_beatya.png" alt="Schemat podziału zbioru liczb naturalnych na dwa rozłączne zbiory dopełniające: pełne koło po lewej odpowiadające dwóm rozłącznym częściom po prawej"><figcaption><p>Rys. 1. Reprezentacja graficzna pojęcia zbiorów rozłącznych</p></figcaption></figure>
 
 Każda dodatnia liczba całkowita należy zatem do dokładnie jednej z tych sekwencji (Rys. 1). Warunek wiążący p i q zapewnia zarówno rozłączność, jak i pełne pokrycie zbioru.
 

@@ -92,7 +92,7 @@ Uruchom [`rql2svg`](../zalaczniki/opcje-wywolania/rql2svg.md) z wydania 0.1.15 w
 rql2svg query.rql --cards --outfile plan.svg
 ```
 
-[![Plan zapytania. Operator + łączy core0 i core1 w merged, z którego powstaje result. Oddzielny tor pokazuje core2.](../assets/rql2svg-debug.svg)](../assets/rql2svg-debug.svg)
+<figure><a href="../assets/rql2svg-debug.svg"><img src="../assets/rql2svg-debug.svg" alt="Plan zapytania wygenerowany przez rql2svg: operator + łączy core0 i core1 w merged, z którego powstaje result; oddzielny tor pokazuje core2"></a><figcaption><p>Plan zapytania z pliku <code>query.rql</code> wygenerowany poleceniem <code>rql2svg --cards</code></p></figcaption></figure>
 
 Kliknij rysunek, aby otworzyć SVG w pełnym rozmiarze. Na lewo od `merged` znak `+` odpowiada instrukcji `STREAM_ADD`, a `W = 1` odpowiada adnotacji `tail=1`. Na karcie `result` widać, że zapytanie dwukrotnie wybiera tę samą parę pól. Strumień `core2` biegnie osobnym torem, bo żaden `SELECT` go nie używa.
 
@@ -112,10 +112,11 @@ Dostępne flagi modyfikujące wyjście DOT:
 | `-f`  | `--fields`      | pokaż pola strumieni w węzłach grafu |
 | `-t`  | `--tags`        | pokaż programy poszczególnych pól (`-f`) |
 | `-s`  | `--streamprogs` | pokaż sekwencje instrukcji stosu w węzłach |
-| `-u`  | `--rules`       | pokaż reguły RULE |
-| `-p`  | `--transparent` | przezroczyste tło - do osadzania w dokumentach |
+| `-u`  | `--rules`        | pokaż reguły RULE |
+| `-i`  | `--hideruleprog` | ukryj program warunku reguły (z `-u`) |
+| `-p`  | `--transparent`  | przezroczyste tło - do osadzania w dokumentach |
 
-Graf pokazuje zależności między strumieniami jako krawędzie skierowane od źródeł do wyników. Substraty mają inny kolor niż strumienie jawnie zdefiniowane przez użytkownika. Patrz [Budowa drzewa zależności](budowa-drzewa-zaleznosci.md).
+Graf pokazuje zależności między strumieniami jako krawędzie skierowane od strumienia wynikowego do jego źródeł (w kierunku zależności, np. `result -> merged -> core0`). Poszczególne rodzaje węzłów mają różne kolory: deklaracje `BINFILE` są niebieskie (`Skyblue`), `TEXTFILE` kremowe (`#FFF2CC`), `DEVICE` jasnozielone (`PaleGreen`), substraty brązowe (`Sienna`), a jawne strumienie wynikowe szare (`Gray`). Patrz [Budowa drzewa zależności](budowa-drzewa-zaleznosci.md).
 
 Wyjście DOT powstaje dopiero po **udanej kompilacji**. `-d` nie pokazuje częściowego grafu odrzuconego planu. Uruchamiaj `dot` przez `&&`, jak powyżej, aby odmowa kompilacji nie prowadziła do przetwarzania pustego lub niekompletnego pliku.
 

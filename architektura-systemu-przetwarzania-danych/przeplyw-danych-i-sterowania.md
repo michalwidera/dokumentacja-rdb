@@ -12,7 +12,7 @@ Reszta strzałek prezentuje przepływy danych zależne od prowadzonego z użycie
 
 Każdy z procesów na schemacie został oznaczony dodatkowo liczbą utrzymywanych ciągłych procesów w systemie. Historyczne oznaczenie „1” przy xretractor opisuje jedną instancję planu przedstawioną na rysunku, a nie współczesny limit całego hosta. Nazwane instancje mogą działać równocześnie; w domyślnej przestrzeni hosta dokładnie jedna może pracować jako usługa. Magistrala `xrdbbus` egzekwuje rozłączność ich zasobów. Program xtrdb nie utrzymuje ciągłego procesu: czyta dane, zwraca wynik i kończy pracę, ewentualnie działa interaktywnie. Proces xqry oznaczony jest jako „N”, ponieważ do każdej instancji xretractor może być podłączonych wielu klientów.
 
-<figure><img src="../assets/przeplyw_danych_i_sterowania.svg" width="100%" alt=""><figcaption><p>Rys. 14. Przepływ danych i sterowania</p></figcaption></figure>
+<figure><img src="../assets/przeplyw_danych_i_sterowania.svg" width="100%" alt="Schemat przepływu danych i sterowania w RetractorDB: źródła danych i plik RQL trafiają do xretractor (1), dane bieżące kierowane są przez xqry (N) do gnuplot, netcat i aplikacji klientów, artefakty analizuje xtrdb (0), a wyjścia diagnostyczne trafiają do planu tekstowego i Graphviz"><figcaption><p>Rys. 14. Przepływ danych i sterowania</p></figcaption></figure>
 
 ## Zatrzymanie xretractor
 

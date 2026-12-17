@@ -21,7 +21,7 @@ Program swirly zainstalowany został z repozytorium GitHub \[[6](../../literatur
 
 Modyfikację jaką zastosowałem w moim przypadku użycia to alternatywne znaczenie pionowych linii. W moim przypadku pionowe linia oddzielają jednolite interwały czasowe – prezentujące ilość cykli o które poprosiliśmy przy wywołaniu (w tym przypadku to 3 cykle). Wygenerowany obraz przedstawia Rys. 5:
 
-<figure><img src="../../assets/schemat_kulkowy_operacja_sumy.png" alt=""><figcaption><p>Rys. 5 Schemat Kulkowy - Operacja sumy</p></figcaption></figure>
+<figure><img src="../../assets/schemat_kulkowy_operacja_sumy.png" alt="Diagram kulkowy operacji SELECT * STREAM str1 FROM A+B przez trzy cykle: A o interwale 1 (po dwie kulki w cyklu) i B o interwale 2 (po jednej kulce) dają wynik str1 o interwale 1"><figcaption><p>Rys. 5. Schemat kulkowy - operacja sumy</p></figcaption></figure>
 
 W tym miejscu konieczne jest kilka słów wyjaśnienia dotyczące tego generatora oraz sposobu generacji wytycznych dla tego generatora. Wbudowałem w kompilator opcję wizualizacji realizacji sekwencji operacji. Diagramy tworzone przez program Swirly są jednym z wygodnych sposobów prezentacji zależności czasowych. Na wejściu program Swirly oczekuje pliku tekstowego z opisem diagramu. Generator symulujący wskazaną ilość cykli w argumencie i budujący plik dla Swirly został wbudowany w kompilator.
 
@@ -58,7 +58,7 @@ o:=fi
 
 Wywołamy następnie ponownie program swirly zobaczymy bardziej dokładny rysunek przedstawiający sekwencję zdarzeń występujących w systemie.
 
-<figure><img src="../../assets/schemat_kulkowy_sumy.png" alt=""><figcaption><p>Rys. 6 Schemat kulkowy - Suma, diagram zmodyfikowany</p></figcaption></figure>
+<figure><img src="../../assets/schemat_kulkowy_sumy.png" alt="Zmodyfikowany diagram kulkowy operacji A+B pokazujący skład rekordów wyniku: próbki a–f ze strumienia A łączą się z g, h, i ze strumienia B w pary ag, bg, ch, dh, ei oraz fi"><figcaption><p>Rys. 6. Schemat kulkowy - suma, diagram zmodyfikowany</p></figcaption></figure>
 
 Na diagramie przedstawionym na rysunku Rys. 6 widać, które kulki zostały połączone i z których kulek powstały. Przypominam jednak że to obraz poprawiony ręcznie, dla celów tego opracowania – generator wbudowany w kompilator nie realizuje tej funkcjonalności.
 

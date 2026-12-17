@@ -4,7 +4,7 @@ Przez alarmowanie rozumiemy proces przetwarzania danych bieżących i bieżąceg
 
 > **_NOTE:_** Opisana funkcjonalność ma pokrycie w testach: `issue42_rule` opisanych w załączniku pt. [Testy Integracyjne](../../zalaczniki/testy-integracyjne.md).
 
-Prezentacji składni polecenia RULE na stronie 24 wspomina o tej funkcjonalności. W tym rozdziale chciałbym przybliżyć zasady działania tego rozwiązania.
+Prezentacja [składni polecenia RULE](../polecenie-rule.md#składnia-polecenia-rule) wspomina o tej funkcjonalności. W tym rozdziale chciałbym przybliżyć zasady działania tego rozwiązania.
 
 Budując przykład przedstawiający zasadę działania alarmowania stwórzmy następujący plik zapytania – query.rql:
 
@@ -33,7 +33,7 @@ dot -Tpng out.dot -o out.png
 
 Wyświetlając plik out.png zobaczymy na ekranie coś zbliżonego (Rys. 9):
 
-<figure><img src="../../assets/zaleznosc_obiektow_alarmowania.png" alt=""><figcaption><p>Rys. 9 Zależność obiektów w przypadku użycia alarmowania</p></figcaption></figure>
+<figure><img src="../../assets/zaleznosc_obiektow_alarmowania.png" alt="Graf zależności planu z regułą alarmowania: artefakt str4 (interval=1/1) wskazuje strzałką na deklarację core0 (interval=1/1) i jest połączony czerwoną linią z błękitnym węzłem reguły regulation1 z akcją DO SYSTEM"><figcaption><p>Rys. 9. Zależność obiektów w przypadku użycia alarmowania</p></figcaption></figure>
 
 Obraz zaprezentuje jaka zachodzi zależność pomiędzy procesami odpowiedzialnymi za artefakty, alarmowanie oraz efemerydy. Równie dobrze powinno się udać podłączyć proces odpowiedzialny za alarmowanie do substratu.
 
@@ -50,6 +50,6 @@ dot -Tpng out.dot -o out.png
 
 Plik wyjściowy prezentuje się w następujący sposób (Rys. 10):
 
-<figure><img src="../../assets/warunek_uruchomienia_alarmowania.png" alt=""><figcaption><p>Rys. 10 Kod odpowiedzialny za warunek uruchomienia alarmowania.</p></figcaption></figure>
+<figure><img src="../../assets/warunek_uruchomienia_alarmowania.png" alt="Graf zależności z rozwiniętym programem warunku reguły regulation1: instrukcje stosu PUSH_ID(str4[0]), PUSH_VAL(20), CMP_EQUAL, PUSH_ID(str4[0]), PUSH_VAL(23), CMP_EQUAL oraz OR"><figcaption><p>Rys. 10. Kod odpowiedzialny za warunek uruchomienia alarmowania</p></figcaption></figure>
 
 Ten warunek musi zostać w ostatecznej formie wyliczony do wyrażenie reprezentującego prawdę lub fałsz.

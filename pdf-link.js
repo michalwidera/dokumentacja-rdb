@@ -1,8 +1,9 @@
 const rightButtons = document.querySelector(".right-buttons");
 
 if (rightButtons) {
+  const rootPath = typeof path_to_root === "string" ? path_to_root : "";
   const pdfLink = document.createElement("a");
-  pdfLink.href = "https://documentation.retractordb.com/retractordb.pdf";
+  pdfLink.href = `${rootPath}retractordb.pdf`;
   pdfLink.title = "Pobierz dokument PDF";
   pdfLink.setAttribute("aria-label", "Pobierz dokument PDF");
 

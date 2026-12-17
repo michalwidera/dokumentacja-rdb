@@ -32,7 +32,7 @@ Oba okna proponuję ustawić obok siebie. Zobaczymy, że pojawianie się wartoś
 
 Zapis sesji (Animacja poniżej):
 
-<figure><img src="../../assets/alarm-example.svg" alt=""><figcaption><p>Animacja. Zapis sesji przykładu alarmowania</p></figcaption></figure>
+<figure><img src="../../assets/alarm-example.svg" alt="Animowany zapis sesji terminala w tmux pokazujący jednoczesne działanie xretractor z regułą DO SYSTEM oraz klienta xqry -s str4"><figcaption><p>Animacja. Zapis sesji przykładu alarmowania</p></figcaption></figure>
 
 </div>
 

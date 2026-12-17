@@ -2,7 +2,7 @@
 
 Na jednym hoście może działać równocześnie wiele procesów `xretractor`. Każda instancja ma własną nazwę, blokadę, obszar IPC, plan i klientów. Wspólna magistrala `xrdbbus` rejestruje żywe instancje, umożliwia ich wyszukiwanie przez `xqry` i pilnuje, aby dwa plany nie przejęły zasobów, których nie mogą bezpiecznie współdzielić.
 
-<figure><img src="../assets/wiele-instancji-magistrala.svg" width="100%" alt=""><figcaption><p>Rys. 13. Równolegle działające instancje i wspólna magistrala xrdbbus</p></figcaption></figure>
+<figure><img src="../assets/wiele-instancji-magistrala.svg" width="100%" alt="Schemat wielu instancji xretractor (alfa, beta, gamma) korzystających ze wspólnego rejestru xrdbbus_v5 w /dev/shm, odrębnych obiektów IPC z sufiksem nazwy instancji, wspólnego katalogu magazynu z rozłącznymi plikami oraz routingu klienta xqry"><figcaption><p>Rys. 13. Równolegle działające instancje i wspólna magistrala xrdbbus</p></figcaption></figure>
 
 Na Rys. 13 każda instancja kompiluje własny plan i zgłasza własny zestaw nazw strumieni w slocie magistrali; ponumerowane węzły zastępują tam nazwy, bo istotne jest tylko to, że nie powtarzają się one między instancjami. Rozłączne są nazwy obiektów, nie obszar pamięci: na Linuksie segment magistrali i obiekty IPC wszystkich instancji leżą w tym samym `/dev/shm`, a odróżnia je sufiks nazwy instancji - dla instancji `alfa` są to kolejka poleceń `RetractorQueryQueue.alfa`, segment odpowiedzi `RetractorReply_v1.alfa` i kolejka subskrypcji klienta `brcdbr.alfa.<pid>`. Segment odpowiedzi ma stałe sloty i atomowe stany; nie używa osobnego nazwanego muteksu mapy. Wspólny jest również katalog magazynu, w którym pliki poszczególnych instancji pozostają rozłączne.
 

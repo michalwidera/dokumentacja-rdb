@@ -19,7 +19,7 @@ $ xretractor -c query5.rql -d > out.dot && dot -Tsvg out.dot -o out.svg
 
 Pełny opis flag `-d -f -s` i interpretacja wyjścia - patrz [Debugowanie kompilacji](debugowanie-kompilacji.md).
 
-<figure><img src="../assets/dependencja_efemeryda_artefakt.svg" alt=""><figcaption><p>Rys. 33. Dependencja efemeryd-artefakt</p></figcaption></figure>
+<figure><img src="../assets/dependencja_efemeryda_artefakt.svg" alt="Graf zależności z jednym źródłem: artefakt str1 (interval=1/10) skierowany krawędzią do deklaracji core0 (interval=1/10)"><figcaption><p>Rys. 33. Dependencja efemeryd-artefakt</p></figcaption></figure>
 
 Skomplikujmy trochę ten graf dodając dwie deklaracje efemerydów i dodatkowy artefakt.
 
@@ -32,7 +32,7 @@ SELECT str2[0] STREAM str2 FROM core0 + core1
 
 Graf zależności dla powyższego zestawu zapytań prezentuje się następująco (Rys. 34):
 
-<figure><img src="../assets/dependencja_efemerydy_artefakty.svg" alt=""><figcaption><p>Rys. 34. Dependencja efemerydy-artefakty</p></figcaption></figure>
+<figure><img src="../assets/dependencja_efemerydy_artefakty.svg" alt="Graf zależności z dwoma źródłami i dwoma artefaktami: str1 zależy od core0, a str2 od core0 i core1 (wszystkie o interwale 1/10)"><figcaption><p>Rys. 34. Dependencja efemerydy-artefakty</p></figcaption></figure>
 
 Zbudujmy dodatkowy węzeł zależny od artefaktów. Najprościej dodać następujące zapytanie na końcu:
 
@@ -42,7 +42,7 @@ SELECT str3[0] STREAM str3 FROM str1#str2
 
 Graf zmieni swoją postać:
 
-<figure><img src="../assets/dependencja_efemerydy_artefakty_artefakty.svg" alt=""><figcaption><p>Rys. 35. Dependencja efemerydy-artefakty-artefakty</p></figcaption></figure>
+<figure><img src="../assets/dependencja_efemerydy_artefakty_artefakty.svg" alt="Wielopoziomowy graf zależności: artefakt str3 (interval=1/20, tail=1) zależy od artefaktów str1 i str2, które odwołują się do deklaracji core0 i core1"><figcaption><p>Rys. 35. Dependencja efemerydy-artefakty-artefakty</p></figcaption></figure>
 
 Jak widać na Rys. 35 strumień str3 nie jest zależny bezpośrednio od danych dostarczanych przez strumienie core0 i core1. Zapytania tworzą graf zależności a kolejności ich wywoływania jest uporządkowana. Wartość interwału w strumieniach rośnie w kierunku korzeni. Wzrost w kierunku korzenia wynika z równań wyznaczających interwały opracowanej algebry.
 
@@ -56,7 +56,7 @@ SELECT str4[0] STREAM str4 FROM (core1+core0)>2
 
 Tak dołączone zapytanie spowoduje modyfikację drzewa zależności w sposób przedstawiony na Rys. 36.
 
-<figure><img src="../assets/dependencja_z_substratem.svg" alt=""><figcaption><p>Rys. 36. Dependencja z substratem</p></figcaption></figure>
+<figure><img src="../assets/dependencja_z_substratem.svg" alt="Graf zależności z automatycznym substratem: artefakt str4 (interval=1/10, origin=2) zależy od brązowego węzła substratu STREAM_ADD_core1_core0 (Auto), odwołującego się do core0 i core1"><figcaption><p>Rys. 36. Dependencja z substratem</p></figcaption></figure>
 
 Substrat został oznaczony innym kolorem oraz oznaczeniem Auto znajdującym się obok interwału czasowego.
 

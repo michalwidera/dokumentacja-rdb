@@ -10,7 +10,7 @@ Program xretractor tworzy proces wykonujący jeden niezależny plan systemu Retr
 
 Poniżej przedstawiona jest na Rys. 12 schematycznie architektura systemu RetractorDB. Uwzględniono wszystkie istniejące aktualnie komponenty. Obszary ujęte w prostokątach z nagłówkami wypełnionymi poleceniami systemowymi odpowiadają istniejącym komponentom. Obszar zapisu artefaktów to symboliczna reprezentacja systemu plików.
 
-<figure><img src="../assets/schemat_architektury_retractordb.svg" alt=""><figcaption><p>Rys. 12 Schemat przepływu danych pomiędzy procesami RetractorDB</p></figcaption></figure>
+<figure><img src="../assets/schemat_architektury_retractordb.svg" alt="Schemat architektury jednej instancji RetractorDB: plik RQL zasila proces xretractor, który przekazuje dane bieżące przez pamięć współdzieloną do xqry oraz zapisuje artefakty w bazie plików odczytywanych przez xtrdb"><figcaption><p>Rys. 12. Schemat przepływu danych pomiędzy procesami RetractorDB</p></figcaption></figure>
 
 Na Rys. 12 widzimy procesy realizowane przez programy xretractor, xtrdb oraz xqry. Rysunek przedstawia jedną instancję wykonawczą; przy uruchomieniu wieloserwerowym blok `xretractor` wraz z jego IPC i klientami powtarza się dla każdej nazwy. Relacje pomiędzy instancjami opisano w rozdziale [Wiele instancji i magistrala](wiele-instancji-i-magistrala.md).
 

@@ -12,7 +12,7 @@ VAR NAZWA : TYP = literał
 RULE nazwa_reguły ON strumień WHEN warunek DO SET ?NAZWA = wyrażenie
 ```
 
-![Diagram składni polecenia VAR](../assets/railroad-var.svg)
+<figure><img src="../assets/railroad-var.svg" alt="Diagram składni (railroad) polecenia VAR wygenerowany z reguły var_statement gramatyki RQL.g4"><figcaption><p>Diagram składni polecenia VAR</p></figcaption></figure>
 
 Diagram jest generowany z reguły `var_statement` gramatyki `RQL.g4`. Prawą stroną deklaracji jest jeden literał, z opcjonalnym minusem. Bez [jawnego typu](#jawny-typ) typ zmiennej wynika z pisowni literału:
 
