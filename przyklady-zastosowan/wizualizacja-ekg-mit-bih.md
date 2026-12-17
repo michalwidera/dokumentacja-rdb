@@ -93,10 +93,10 @@ Do wyświetlenia wykresu w czasie rzeczywistym służy cel `ecg` w systemie budo
 ninja ecg
 ```
 
-Wywołanie rozwijane przez CMake:
+Wywołanie rozwijane przez CMake (`src/CMakeLists.txt`, katalog roboczy `examples/ecg/rec205`, zmienne `RDB_NAMESPACE=ecg_replay`, `XRETRACTOR`, `XQRY`, zależności `ecg-clean xretractor xqry`):
 
 ```bash
-scripts/xplot.sh s205out rec205-replay.rql 720,560,1360 --gnuplot-rtl
+scripts/xplot.sh s205out rec205-replay.rql 720,560,1360 --gnuplot-rtl ecg_replay
 ```
 
 Znaczenie parametrów:
@@ -104,14 +104,15 @@ Znaczenie parametrów:
 | Parametr            | Znaczenie                                                                  |
 | ------------------- | -------------------------------------------------------------------------- |
 | `s205out`           | Nazwa strumienia wynikowego                                                |
-| `rec205-replay.rql` | Plik zapytań                                                               |
+| `rec205-replay.rql` | Plik zapytań (w katalogu roboczym `examples/ecg/rec205`)                   |
 | `720`               | Szerokość okna danych (próbki widoczne jednocześnie)                       |
 | `560,1360`          | Zakres osi Y (wartości ADC pasujące do rzeczywistego sygnału)              |
 | `--gnuplot-rtl`     | Najnowsze próbki po prawej stronie, wykres przesuwa się od prawej do lewej |
+| `ecg_replay`        | Nazwa instancji `xretractor` / `xqry` (opcjonalny piąty argument skryptu)  |
 
 Opcja `--gnuplot-rtl` jest parametrem `xqry` powodującym odwrócenie osi X gnuplota (`set xrange [720:0]`). Efekt jest taki, że najświeższe próbki pojawiają się po prawej stronie okna, a starsze przesuwają się w lewo - analogicznie do klasycznego wydruku EKG na taśmie papierowej.
 
-Skrypt nadaje uruchamianemu serwerowi nazwę wyprowadzoną z katalogu roboczego i przekazuje ją do wszystkich wywołań `xqry --server`. Dzięki temu kilka celów wykresowych może działać równocześnie bez przejęcia cudzej instancji. Opcjonalny piąty argument pozwala podać inną nazwę; jeżeli jest już zajęta, skrypt kończy się przed usunięciem katalogu wynikowego.
+Jeśli piąty argument zostanie pominięty (np. przy ręcznym uruchomieniu `scripts/xplot.sh` z katalogu `examples/ecg/rec205`), skrypt wywodzi nazwę instancji z bieżącego katalogu roboczego (`rec205`) i przekazuje ją do wszystkich wywołań `xqry --server`. Cel CMake podaje własną nazwę (`ecg_replay`) oraz osobną przestrzeń `RDB_NAMESPACE=ecg_replay`, dzięki czemu cele wykresowe z tego samego katalogu mogą działać równocześnie bez przejęcia cudzej instancji; jeśli podana nazwa jest już zajęta, skrypt kończy się przed usunięciem katalogu wynikowego `temp/`.
 
 <figure><img src="../assets/ecg_in_retractor.png" data-pdf-width="58%" alt="Widok okna gnuplot z przebiegiem EKG odtwarzanym w RetractorDB"><figcaption><p>Rys. 60. Widok okna gnuplot z odtwarzanym sygnałem EKG (rekord 205)</p></figcaption></figure>
 
@@ -138,7 +139,7 @@ Algorytm wymaga dwóch zestawów współczynników FIR, przechowywanych jako pli
 
 #### Filtr pasmowoprzepustowy - `gen_bp_coef.py`
 
-Krok 1 algorytmu wymaga filtru wycinającego szumy i artefakty poza pasmem QRS. Pasm przepustowe 5–15 Hz przy fs = 360 Hz daje odpowiedź zawierającą morfologię QRS przy jednoczesnym tłumieniu linii bazowej (< 5 Hz) i szumów mięśniowych (> 15 Hz).
+Krok 1 algorytmu wywodzi współczynniki filtru FIR ze wzoru na filtr pasmowoprzepustowy 5–15 Hz przy fs = 360 Hz, aby wytłumić zakłócenia wysokoczęstotliwościowe (szumy mięśniowe, zakłócenia sieciowe) przy zachowaniu energii zespołów QRS.
 
 Metoda projektowania to **okienkowy sinc** (windowed sinc):
 
@@ -148,9 +149,9 @@ h_bp[n] = (h_lp2[n] − h_lp1[n]) · w[n]
 
 gdzie:
 
-* `h_lp[n] = 2·fc·sinc(2·fc·(n−M))` - idealny filtr dolnoprzepustowy
+* `h_lp[n] = 2·fc·sinc(2·fc·(n−M))` - idealny filtr dolnoprzepustowy ze znormalizowaną funkcją `sinc(x) = sin(πx)/(πx)` (`sinc(0) = 1`)
 * `w[n] = 0,54 − 0,46·cos(2πn/(N−1))` - okno Hamminga tłumiące efekty Gibbsa
-* `M = (N−1)/2 = 12` - punkt centralny filtru (opóźnienie grupowe = 12 próbek)
+* `M = (N−1)/2 = 12` - punkt centralny filtru (opóźnienie grupowe = 12 próbek, tj. 33,3 ms przy 360 Hz)
 
 Parametry:
 
@@ -166,12 +167,14 @@ Uruchomienie skryptu:
 ```bash
 cd examples/ecg/rec205
 python3 gen_bp_coef.py
-# Zapisano 25 współczynników do bp_coef.txt
-# Współczynniki: [-2, -2, -1, 0, 3, 8, 14, 23, 32, 41, 49, 54, 56, ...]
-# Suma (wzmocnienie DC): 5 / 1000 = 0.0050
+# Zapisano 25 wspolczynnikow do .../examples/ecg/rec205/bp_coef.txt
+# Wspolczynniki: [-2, -2, -1, 0, 3, 8, 14, 23, 32, 41, 49, 54, 56, 54, 49, 41, 32, 23, 14, 8, 3, 0, -1, -2, -2]
+# Suma (wzmocnienie DC): 494 / 1000 = 0.4940
 ```
 
-Współczynniki są symetryczne względem centrum (n=12), co potwierdza fazę liniową filtru - niezbędną właściwość przy analizie EKG, gdyż gwarantuje brak zniekształceń fazowych morfologii QRS.
+Wygenerowany plik jest identyczny z `examples/ecg/rec205/bp_coef.txt` oraz `test/IntegrationTest/ecg_qrs/bp_coef.txt`. Współczynniki są symetryczne względem centrum (`n = 12`), co potwierdza fazę liniową filtru i stałe opóźnienie grupowe 12 próbek, bez zniekształceń fazowych morfologii QRS.
+
+Zwróć uwagę na rzeczywistą charakterystykę amplitudową tego krótkiego filtru przy `N = 25` i `fs = 360 Hz`: okno trwa jedynie `25/360 ≈ 69,4 ms`, czyli znacznie krócej niż jeden okres częstotliwości 5 Hz (`72` próbki). Obcięcie różnicy `h_lp2 − h_lp1` do 25 próbek z oknem Hamminga zostawia w oknie przede wszystkim dodatni listek główny o sumie całkowitej 494 (`0,4927` przed zaokrągleniem). Sam etap 1 ma więc maksimum wzmocnienia dla składowej stałej (`0 Hz`: `494/1000 = 0,494`, czyli `−6,13 dB`) i działa jak filtr **dolnoprzepustowy**: przy `5 Hz` daje `0,478` (`−6,42 dB`), przy `10 Hz` `0,428` (`−7,37 dB`), przy `15 Hz` `0,350` (`−9,13 dB`, spadek o `3,0 dB` względem DC), przy `30 Hz` `0,073` (`−22,7 dB`), a od `40 Hz` wzwyż nie przekracza `0,0046` (`≤ −46,8 dB`; dla `50 Hz` jest to `0,0033` / `−49,5 dB`, dla `60 Hz` `0,0020` / `−54,0 dB`). Krok 1 skutecznie tłumi zatem szumy wysokoczęstotliwościowe, lecz nie usuwa jeszcze składowej stałej ani wolnego dryftu linii bazowej - te zostają wyzerowane dopiero przez filtr różniczkujący w kroku 2.
 
 #### Filtr różniczkujący - `gen_d_coef.py`
 
@@ -181,31 +184,34 @@ Krok 2 algorytmu stosuje filtr podkreślający strome zbocza QRS. Pan i Tompkins
 y[n] = (1/8T) · (−x[n−4] − 2·x[n−3] + 2·x[n−1] + x[n])
 ```
 
-Współczynniki (od najstarszej do najnowszej próbki):
+Współczynniki (zapisane w `d_coef.txt` w kolejności od najstarszej do najnowszej próbki):
 
 ```
 h = [−1, −2, 0, 2, 1]
 ```
 
-Właściwości filtru:
+Właściwości filtru przy fs = 360 Hz:
 
-| Właściwość           | Wartość                                           |
-| -------------------- | ------------------------------------------------- |
-| Suma współczynników  | 0 (zerowe wzmocnienie DC - eliminuje offsety)     |
-| Maksymalna odpowiedź | f ≈ 10–25 Hz (zakres zbocza QRS)                  |
-| Czynnik skali (1/8T) | 360/8 = 45 Hz (pomijany - nie wpływa na detekcję) |
+| Właściwość                               | Wartość                                                                           |
+| ---------------------------------------- | --------------------------------------------------------------------------------- |
+| Suma współczynników                      | 0 (zerowe wzmocnienie DC - eliminuje offset przepuszczony przez krok 1)           |
+| Charakterystyka samego kroku 2 (`d_coef`) | rośnie w przybliżeniu liniowo w paśmie QRS (`10 Hz`: 1,38; `15 Hz`: 2,04; `25 Hz`: 3,22), maksimum 5,20 dla `60 Hz` |
+| Kaskada kroków 1 i 2 (`bp_coef/1000 * d`) | `0` dla DC, maksimum `0,716` przy `16,1 Hz`, pasmo `−3 dB`: `8,2–24,6 Hz`, dla `≥ 40 Hz` ≤ `0,021` (`≤ −30,8 dB` wzgl. maksimum) |
+| Czynnik skali (1/8T)                     | 360/8 = 45 Hz (pomijany - nie wpływa na relatywne progi detekcji)                 |
 
 ```bash
 cd examples/ecg/rec205
 python3 gen_d_coef.py
-# Zapisano 5 współczynników do d_coef.txt
-# Współczynniki: [-1, -2, 0, 2, 1]
-# Suma (wzmocnienie DC): 0  (powinno być 0)
+# Zapisano 5 wspolczynnikow do .../examples/ecg/rec205/d_coef.txt
+# Wspolczynniki: [-1, -2, 0, 2, 1]
+# Suma (wzmocnienie DC): 0  (powinno byc 0)
 ```
+
+Wygenerowany plik jest identyczny z `examples/ecg/rec205/d_coef.txt` oraz `test/IntegrationTest/ecg_qrs/d_coef.txt`. Dopiero złożenie kroków 1 i 2 tworzy efektywną filtrację pasmowoprzepustową pasma QRS (`8,2–24,6 Hz` przy `−3 dB` i zerowym wzmocnieniu DC). W samym RQL okno `bp_out@(1,5)` umieszcza najnowszą próbkę pod indeksem `0`, a najstarszą pod `4`, więc iloczyn `bp_out[_]*df[_]` odwraca znak pochodnej względem wzoru wyżej; nie wpływa to na dalszy przebieg potoku, ponieważ krok 3 natychmiast podnosi `d_out[0]` do kwadratu (`(−d)² = d²`).
 
 ### Implementacja potoku w RQL - `rec205-detect.rql`
 
-Plik `rec205-detect.rql` implementuje kompletny pięcioetapowy potok dla dwóch kanałów EKG (MLII i V1):
+Plik `rec205-detect.rql` wczytuje oba kanały EKG (`MLII` i `V1`), prowadzi pięcioetapowy potok Pan-Tompkins nad kanałem `MLII` i zestawia wynik detekcji z oboma surowymi kanałami w strumieniu `detect_out`:
 
 ```rql
 # Okna wydzielone automatycznie z FROM mają pozostać w pamięci
@@ -227,7 +233,7 @@ SELECT int(bp_acc[0]/1000) STREAM bp_out  FROM SUMC(bp_acc) VOLATILE
 SELECT bp_out[_]*df[_]     STREAM d_acc   FROM bp_out@(1,5)+df VOLATILE
 SELECT int(d_acc[0])       STREAM d_out   FROM SUMC(d_acc) VOLATILE
 
-# 3. Kwadrat (/1000 zapobiega przepełnieniu int32)
+# 3. Kwadrat i skalowanie /1000 (kolejność działań: (d_out[0]^2)/1000)
 SELECT d_out[0]^2/1000     STREAM sq_out  FROM d_out VOLATILE
 
 # 4. Całkowanie ruchome 30 próbek (~83 ms)
@@ -249,11 +255,11 @@ Kompilator wydziela okna i reduktory z rozbudowanej klauzuli `FROM` jako własne
 
 Pliki współczynników mają po jednym rekordzie. `LOOP` czyta je od nowa także przy `xretractor -u`, więc przebieg kończy się na końcu nagrania, a nie po pierwszym okresie strumieni `bpf` i `df` - patrz [Opcje odczytu](../konstrukcja-jezyka-zapytan/polecenie-declare-opcje-odczytu.md#loop).
 
-Dzielenie `bp_acc[0]/1000` w kroku 1 kompensuje skalę całkowitoliczbową współczynników filtru pasmowoprzepustowego. Drugie `/1000`, po potęgowaniu w kroku 3, ogranicza wzrost wartości; bez niego `d_out[0]^2` mógłby przekroczyć zakres `int32` (2 147 483 647) dla typowych amplitud EKG.
+Dzielenie `bp_acc[0]/1000` w kroku 1 kompensuje skalę całkowitoliczbową współczynników filtru. W kroku 3 wyrażenie `d_out[0]^2/1000` jest obliczane jako `(d_out[0]^2)/1000`, ponieważ operator `^` wiąże mocniej niż `/` (kompilator emituje `POWER` przed `DIVIDE`). Późniejsze dzielenie przez 1000 **nie chroni samego potęgowania przed przepełnieniem `int32`**: dla `INTEGER` kontrola zakresu (`src/retractor/lib/expressionEvaluator.cpp`, test `int_overflow_returns_null` w `ut_expeval`) sprawdza wynik każdego operatora osobno, więc `v^2/1000` daje `2147395` dla `v = ±46340` (`46340^2 = 2 147 395 600 ≤ 2 147 483 647`), ale `NULL` już dla `v = ±46341` (`46341^2 = 2 147 488 281 > INT_MAX`), a `NULL / 1000` pozostaje `NULL`. W całym 650-tysięcznym nagraniu 205 `d_out` mieści się jednak w przedziale od −117 do 158 (`d_out[0]^2 ≤ 24 964`), daleko poniżej progu przepełnienia; dzielenie `/1000` skaluje więc wynik *po* potęgowaniu do małych liczb (`sq_out` w 0..24, `mwi` w 0..6, `mwi_thr` w 0..1), ułatwiając dalsze uśrednianie i wizualizację (dla sygnałów o znacznie większych amplitudach uniknięcie przepełnienia kwadratu wymagałoby przeskalowania przed potęgowaniem albo konwersji do `DOUBLE`).
 
-Potok liczy w arytmetyce całkowitej, dlatego każdy wynik reduktora wraca do `INTEGER` jawnym `int(...)` (skrót `to_integer`). `SUMC` i `AVG` nad polem `INTEGER` dają `RATIONAL`; bez rzutowania mianowniki rosną z etapu na etap (`/1000`, kwadrat, średnia z 30 próbek), aż `boost::rational<int>` przepełnia się bez ostrzeżenia.
+Potok liczy w arytmetyce całkowitej, dlatego każdy wynik reduktora wraca do `INTEGER` jawnym `int(...)` (skrót `to_integer`). `SUMC` i `AVG` nad polem `INTEGER` dają `RATIONAL` (`boost::rational<int>`). W bieżącym silniku arytmetyka `RATIONAL` jest sprawdzana pod kątem przepełnienia (`src/retractor/lib/expressionEvaluator.cpp`, `checkedArith.hpp`, test `rational_overflow_returns_null` w `ut_expeval`): gdy skrócony licznik lub mianownik przestaje mieścić się w 32-bitowym `int`, wynik nie zawija się już po cichu jak w starszych wersjach, lecz staje się `NULL` i propaguje dalej. Bez rzutowań `int(...)` mianowniki rosną w tym potoku od `1000` (`bp_out`, `d_out`) do `1 000 000 000` (`sq_out = d_out[0]^2/1000`), a już w `AVG(sq_out@(1,30))` przekraczają `INT_MAX`, zamieniając `mwi` (i w konsekwencji `detect_out`) w `NULL`. Szczegóły priorytetów i kontroli zakresu obu typów opisuje rozdział [Wyrażenia pól i funkcje skalarne](../konstrukcja-jezyka-zapytan/polecenie-select/wyrazenia-pol-i-funkcje-skalarne.md) (plik `examples/ecg/rec205/rec205-detect.rql` w rewizji `3802afbb` wykonuje identyczne polecenia RQL, zachowując jeszcze starsze komentarze o przepełnieniu).
 
-Wyrażenie wyjściowe `(mwi[0]-mwi_thr[0]*2)*5` implementuje próg adaptacyjny: wartość jest dodatnia tylko wówczas, gdy obwiednia MWI przekracza dwukrotność bieżącej średniej ruchomej - co wskazuje na wykryty QRS. Mnożnik `×5` skaluje sygnał detekcji do zakresu wizualnie porównywalnego z surowym EKG na wykresie.
+Wyrażenie wyjściowe `(mwi[0]-mwi_thr[0]*2)*5` implementuje próg adaptacyjny: wartość jest dodatnia tylko wówczas, gdy obwiednia `mwi` przekracza dwukrotność bieżącej średniej ruchomej `mwi_thr`. Mnożnik `×5` powiększa amplitudę sygnału detekcji na wykresie względem surowych kanałów EKG.
 
 ### Uruchomienie - ninja ecg-detect-qrs
 
@@ -264,49 +270,54 @@ cd build/Debug
 ninja ecg-detect-qrs
 ```
 
-CMake rozwinął ten cel do polecenia:
+Cel `ecg-detect-qrs` w `src/CMakeLists.txt` zależy od `ecg-clean xretractor xqry`, pracuje w katalogu roboczym `examples/ecg/rec205` (gdzie znajdują się `rec205`, `bp_coef.txt`, `d_coef.txt` i `rec205-detect.rql`), ustawia zmienne środowiska `RDB_NAMESPACE=ecg_detect_qrs`, `XRETRACTOR` oraz `XQRY` (wskazujące zbudowane programy z drzewa kompilacji) i rozwija się do polecenia:
 
 ```bash
-scripts/xplot.sh detect_out rec205-detect.rql 720,-400,400 --gnuplot-rtl
+scripts/xplot.sh detect_out rec205-detect.rql 720,-50,400 --gnuplot-rtl ecg_detect_qrs
 ```
 
 Znaczenie parametrów:
 
-| Parametr            | Znaczenie                                          |
-| ------------------- | -------------------------------------------------- |
-| `detect_out`        | Nazwa strumienia wynikowego (3 pola)               |
-| `rec205-detect.rql` | Plik zapytań z powyższym potokiem                  |
-| `720`               | Szerokość okna: 720 próbek = 2 sekundy przy 360 Hz |
-| `−400,400`          | Zakres osi Y w jednostkach ADC (≈ ±2 mV)           |
-| `--gnuplot-rtl`     | Najnowsze próbki po prawej stronie (prawo-lewo)    |
+| Parametr            | Znaczenie                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `detect_out`        | Nazwa strumienia wynikowego (3 pola: `detect_out_0..2`, w legendzie gnuplot `[detect-out-0]`..`[detect-out-2]`) |
+| `rec205-detect.rql` | Plik zapytań z powyższym potokiem (w katalogu roboczym `examples/ecg/rec205`)                                  |
+| `720`               | Szerokość okna: 720 próbek = 2 sekundy przy 360 Hz                                                            |
+| `-50,400`           | Zakres osi Y w jednostkach ADC (obejmuje początkowe przebiegi MLII, V1 i impulsy detekcji z większą rozdzielczością pionową; głębsze wychylenia w dalszej części nagrania 205 sięgają −311 w `mlii-900` i −182 w `v1-900`) |
+| `--gnuplot-rtl`     | Najnowsze próbki po prawej stronie (`set xrange [720:0]`, przesuw od prawej do lewej)                         |
+| `ecg_detect_qrs`    | Piąty argument `scripts/xplot.sh`: jawna nazwa instancji `xretractor --name` i `xqry --server`                |
 
-Skrypt `xplot.sh` uruchamia `xretractor` w tle (kompiluje i wykonuje zapytania), a następnie przez `xqry` przekazuje strumień `detect_out` do `gnuplot` w trybie ciągłym. Okno `gnuplot` odświeża się przy każdej nowej paczce próbek.
+Skrypt `scripts/xplot.sh` sprawdza najpierw kompilację (`xretractor rec205-detect.rql -c -r`), dostępność `gnuplot` oraz to, czy instancja `ecg_detect_qrs` nie jest już uruchomiona (`xqry --server ecg_detect_qrs -l`, przed usunięciem katalogu `temp/`). Następnie uruchamia w tle `xretractor rec205-detect.rql --name ecg_detect_qrs -k -r`, czeka na gotowość własnej instancji i łączy `xqry --server ecg_detect_qrs -s detect_out -p 720,-50,400 --gnuplot-rtl` przez potok FIFO z `gnuplot`; zamknięcie okna lub zakończenie jednego z procesów sprząta pozostałe procesy potomne.
+
+W skompilowanym planie `rec205-detect.rql` strumień `detect_out` ma parametry `tail=359` i `origin=236`, więc przez pierwsze 595 slotów (~1,65 s przy 360 Hz) `xqry` odbiera wartości `NULL` (wypisywane do gnuplota jako `NaN`), a pierwszy poprawny rekord odpowiada próbce `t = 236` nagrania `rec205`. Test integracyjny `it_ecg_qrs-run` (`test/IntegrationTest/ecg_qrs`) sprawdza pokrewny potok oparty na `rec205-qrs.rql` (strumień `qrs_out` z obwiednią `mwi*5` zamiast kanału `V1` oraz węzeł `bp_dec`, na 2000-próbkowym prefiksie `ecgdata`). Odtworzenie samego strumienia `detect_out` i kadrów gnuplota `720,-50,400` wymaga osobnego uruchomienia `rec205-detect.rql` (celem `ninja ecg-detect-qrs` albo parą `xretractor` + `xqry` w katalogu roboczym z plikami danych).
 
 ### Opis rysunku - okno gnuplot
 
-<figure><img src="../assets/ninja-ecg-detect-qrs.png" data-pdf-width="58%" alt="Okno gnuplot detekcji QRS: MLII, V1 i sygnał detekcji na rekordzie 205"><figcaption><p>Rys. 61. Okno gnuplot uruchomionego celem <code>ninja ecg-detect-qrs</code> - rekord 205 MIT-BIH, 720 próbek (2 s), RTL</p></figcaption></figure>
+<figure><img src="../assets/ninja-ecg-detect-qrs.png" data-pdf-width="58%" alt="Okno gnuplot detekcji QRS: MLII, V1 i sygnał detekcji na rekordzie 205 (zrzut historyczny z zakresem osi Y od −400 do 400)"><figcaption><p>Rys. 61. Poglądowe okno gnuplot dla strumienia <code>detect_out</code> (rekord 205 MIT-BIH, 720 próbek = 2 s, RTL; zrzut zapisany przy zakresie osi Y −400..400 sprzed zmiany celu <code>ninja ecg-detect-qrs</code> na <code>720,-50,400</code>)</p></figcaption></figure>
 
-Na Rys. 61 widoczne są trzy sygnały odpowiadające trzem polom strumienia `detect_out`:
+Na Rys. 61 widoczne są trzy sygnały odpowiadające trzem polom strumienia `detect_out` (przy drukowaniu legendy `xqry` zamienia znaki `_` w nazwach pól na `-`). Bieżący cel `ninja ecg-detect-qrs` rysuje te same trzy przebiegi z zawężonym zakresem osi Y od −50 do 400, co powiększa pionowo niskie impulsy detekcji i odcina pustą dolną połowę pokazaną na starszym zrzucie.
 
-**\[detect-out-0] linia czerwona - MLII wycentrowane (mlii − 900)**
+**\[detect-out-0] linia czerwona - surowe MLII przesunięte o 900 (`mlii[0]-900`)**
 
-Surowy sygnał EKG z odprowadzenia MLII przesunięty o punkt bazowy 900 ADC tak, że oś zerowa odpowiada izolinii. Dwa ostre piki (amplituda ≈ 280 ADC ≈ 1,4 mV) w okolicach próbek 520 i 350 od prawej krawędzi reprezentują dwa kolejne zespoły QRS. Wyraźna morfologia QRS z dominującym pikiem R potwierdza prawidłowe działanie filtru pasmowoprzepustowego - szumy zostały stłumione, a pik zachował amplitudę.
+Surowy (niefiltrowany) sygnał EKG z odprowadzenia MLII przesunięty w dół o stałą 900 ADC; ponieważ linia bazowa nagrania 205 leży powyżej 900 (w widocznym wycinku około +25..+40, mediana całego nagrania wynosi 957, a nominalny punkt zerowy w nagłówku MIT-BIH to 1024), krzywa przebiega nieco nad osią zero. Na Rys. 61 widać trzy pełne ostre piki R w okolicach próbek 715, 477 i 237 (licząc od prawej krawędzi przy odwróconej osi X `[720:0]`) oraz czwarty pik wchodzący na prawej krawędzi (`x ≈ 0`). Wysokość pików sięga ok. 270–290 na skali wykresu (ok. 1170–1190 ADC, tj. ok. 240–260 ADC ≈ 1,2–1,3 mV ponad lokalną linię bazową). Filtracja pasmowa nie działa na tę krzywą - obejmuje wyłącznie gałąź detekcji prowadzącą do `[detect-out-2]`.
 
-**\[detect-out-1] linia niebieska - V1 wycentrowane (v1 − 900)**
+**\[detect-out-1] linia niebieska - surowe V1 przesunięte o 900 (`v1[0]-900`)**
 
-Sygnał z odprowadzenia V1 tego samego nagrania. Morfologia QRS w V1 jest z reguły mniej wyrażona niż w MLII, co widać na rysunku - sygnał niebieski wykazuje mniejszą amplitudę piku R przy podobnych pozycjach czasowych QRS. Jednoczesna obecność obu kanałów pozwala różnicować pobudzenia nadkomorowe (APC) od komorowych (PVC), ponieważ QRS komorowe wykazują odmienną morfologię w V1.
+Surowy sygnał z odprowadzenia V1 tego samego nagrania (lokalna linia bazowa ok. +10..+30, mediana nagrania 939). W chwilach odpowiadających pikom R na MLII odprowadzenie V1 wykazuje znacznie mniejsze, przeważnie ujemne wychylenie (do ok. −14..−32 na wykresie) z niewielkim dodatnim załamkiem tuż po nim (do ok. +45..+50). Jednoczesne wyświetlenie V1 stanowi kontekst pomocniczy do późniejszego różnicowania morfologii pobudzeń (np. PVC względem rytmu prawidłowego); sam plik `rec205-detect.rql` nie filtruje kanału V1.
 
-**\[detect-out-2] linia zielona - sygnał detekcji QRS ((mwi − 2·mwi\_thr) × 5)**
+**\[detect-out-2] linia zielona - sygnał detekcji QRS (`(mwi[0]-mwi_thr[0]*2)*5`)**
 
-Sygnał wyniku algorytmu. Wartość **dodatnia** oznacza wykryty zespół QRS - obwiednia całkowania ruchomego przekroczyła dwukrotność progu adaptacyjnego. Na rysunku widoczne są dwa wyraźne dodatnie impulsy pokrywające się w czasie z pikami QRS na kanale MLII. Między uderzeniami linia pozostaje blisko zera lub nieznacznie poniżej - potwierdzając specyficzność detekcji.
+Sygnał wyniku potoku Pan-Tompkins. Wartość **dodatnia** oznacza przekroczenie dwukrotności bieżącej średniej ruchomej (`mwi > 2·mwi_thr`). Na Rys. 61 widoczne są trzy schodkowe impulsy dodatnie (wartości +5 i +10) przesunięte o ok. 9–10 próbek w prawo (ku późniejszym chwilom) względem kolejnych pików R w MLII i szerokie na ok. 31–38 próbek (~86–106 ms), co wynika z opóźnienia grupowego filtrów FIR (12 + 2 próbki) oraz przyczynowego uśredniania w 30-próbkowym oknie `mwi`. Między uderzeniami w tym fragmencie przebieg leży na 0 (po obcięciu całkowitym `int(...)` `mwi` przyjmuje tu wartości 0, 1, 2, a `mwi_thr` wynosi 0; w skali całego 650-tysięcznego nagrania `detect_out[2]` mieści się w przedziale od −10 do +30).
 
-Odstęp między dwoma widocznymi QRS wynosi w przybliżeniu 170 próbek, co przy 360 Hz daje:
+**Co wynika z samego wykresu, a co wymaga adnotacji nagrania**
+
+Bezpośrednio z przebiegów na Rys. 61 można odczytać położenia pików i odstępy między kolejnymi zespołami QRS: pomiędzy widocznymi pikami R (oraz początkami zielonych impulsów) upływa ok. 237–241 próbek (~240 próbek), co przy próbkowaniu 360 Hz odpowiada:
 
 ```
-RR ≈ 170 / 360 ≈ 0,47 s  →  HR ≈ 127 bpm
+RR ≈ 240 / 360 ≈ 0,67 s  →  HR ≈ 90 bpm
 ```
 
-Wartość ta mieści się w zakresie odnotowanego w rekordzie 205 częstoskurczu komorowego (VT, 79–216 bpm), co sugeruje że wizualizowany fragment nagrania pochodzi z jednego z 6 epizodów VT odnotowanych przez kardiologów MIT-BIH.
+Sam strumień `detect_out` sygnalizuje wyłącznie przekroczenia progu obwiedni i pozwala oszacować częstość akcji serca - **nie rozstrzyga klasy pobudzenia ani rodzaju rytmu** (prawidłowy rytm zatokowy, PVC, APC, VT). Takie wnioski wymagają zestawienia indeksów próbek z adnotacjami kardiologów z pliku `205.atr` albo zbudowania osobnych etapów klasyfikacji (Rys. 62). Dla porządku: wycinek pokazany na Rys. 61 odpowiada początkowym uderzeniom nagrania 205 (piki R w okolicach próbek `229`, `466`, `707` i `945`), które w `205.atr` są zaadnotowane jako **prawidłowy rytm zatokowy** (`(N`, pobudzenia `N`, zakres 80–99 bpm). Sześć epizodów częstoskurczu komorowego (VT) opisanych w dokumentacji rekordu 205 występuje dopiero znacznie później w nagraniu (pierwszy od `04:58`, próbka `107 561`).
 
 ### Schemat przepływu procesu
 

@@ -25,12 +25,12 @@ Każdy przykład jest kompletny - zawiera opis problemu, projekt zapytań RQL, u
 
   Przykład obejmuje:
 
-  - przygotowanie danych: konwersja nagrań MIT-BIH (format WFDB) do plików tekstowych kompatybilnych z RetractorDB,
-  - implementację pięcioetapowego algorytmu Pan-Tompkins w RQL: filtr pasmowoprzepustowy → różniczkowanie → potęgowanie → całkowanie ruchome → detekcja progowa,
-  - wizualizację sygnału EKG i wyniku detekcji QRS w oknie gnuplot (tryb RTL - najnowsze próbki po prawej),
-  - interpretację wyników: odczyty interwałów RR, identyfikacja epizodów arytmii na rekordzie 205 MIT-BIH.
+  - przygotowanie danych (Python 3): konwersję nagrania MIT-BIH 205 (format 212: `205.hea`, `205.dat`) skryptem `examples/ecg/build.sh` (`mitbih2rdb.py`) do pliku binarnego `rec205` (`int32` LE, `TYPE BINFILE`), deskryptora `rec205.desc` i skryptu odtwarzania `rec205-replay.rql` oraz wygenerowanie plików współczynników `bp_coef.txt` i `d_coef.txt` (`gen_bp_coef.py`, `gen_d_coef.py`, `TEXTFILE`),
+  - implementację pięcioetapowego potoku wzorowanego na algorytmie Pan-Tompkins w RQL nad kanałem `MLII` (`rec205-detect.rql`): filtr FIR 25-współczynnikowy → różniczkowanie FIR → kwadrat i skalowanie `/1000` → całkowanie ruchome 30 próbek → adaptacyjny próg ze średniej 180 próbek, z jawnym rzutowaniem wyników reduktorów przez `int(...)`,
+  - wizualizację obu kanałów EKG (`MLII`, `V1`) i wyniku detekcji `detect_out` w oknie `gnuplot` (tryb RTL - najnowsze próbki po prawej) za pomocą `xretractor`, `xqry` i `scripts/xplot.sh` (cele `ninja ecg` i `ninja ecg-detect-qrs`),
+  - odczyt przebiegów i szacowanie odstępów RR z wyjścia `detect_out`, z wyraźnym rozgraniczeniem obserwacji sygnału od klasyfikacji arytmii (PVC, VT, APC), która wymaga porównania z adnotacjami `205.atr` lub rozbudowy potoku o kolejne etapy.
 
-  Wynikiem jest działający detektor QRS przetwarzający dwukanałowy sygnał EKG (MLII + V1) z częstotliwością 360 Hz, realizowany wyłącznie zapytaniami RQL bez specjalistycznych bibliotek.
+  Wynikiem jest działający detektor QRS w RQL przetwarzający kanał `MLII` dwukanałowego nagrania EKG (`MLII` + `V1`, 360 Hz) i zestawiający sygnał detekcji z oboma surowymi kanałami bez specjalistycznych bibliotek DSP.
 
 - **[Wykres świecowy (OHLC)](wykres-swiecowy-ohlc.md)**
 
