@@ -131,15 +131,15 @@ Detekcja zespołów QRS jest fundamentem automatycznej analizy EKG. Zespół QRS
 | Morfologia QRS        | Rozróżnienie PVC od normalnego rytmu, APC         |
 | Czas trwania QRS      | Blok odnogi pęczka Hisa (BBB)                     |
 
-Algorytm Pan-Tompkins (1985) jest klasycznym, pięcioetapowym potokowym algorytmem cyfrowego przetwarzania sygnałów realizowanym za pomocą filtrów FIR. RetractorDB implementuje go bezpośrednio jako strumień zapytań RQL, bez specjalistycznych bibliotek DSP.
+Przykład w RetractorDB wykorzystuje pięć etapów przetwarzania sygnału inspirowanych algorytmem Pana i Tompkinsa (1985). Zapytania RQL wyznaczają obwiednię i wskaźnik progowy bez specjalistycznych bibliotek DSP.
 
 ### Generowanie filtrów sygnałowych (coef)
 
-Algorytm wymaga dwóch zestawów współczynników FIR, przechowywanych jako pliki tekstowe (`bp_coef.txt`, `d_coef.txt`). Generowane są jednorazowo skryptami Pythona przed uruchomieniem detekcji.
+Potok wymaga dwóch zestawów współczynników FIR, przechowywanych jako pliki tekstowe (`bp_coef.txt`, `d_coef.txt`). Generowane są jednorazowo skryptami Pythona przed uruchomieniem detekcji.
 
-#### Filtr pasmowoprzepustowy - `gen_bp_coef.py`
+#### Filtr dolnoprzepustowy FIR - `gen_bp_coef.py`
 
-Krok 1 algorytmu wywodzi współczynniki filtru FIR ze wzoru na filtr pasmowoprzepustowy 5–15 Hz przy fs = 360 Hz, aby wytłumić zakłócenia wysokoczęstotliwościowe (szumy mięśniowe, zakłócenia sieciowe) przy zachowaniu energii zespołów QRS.
+W pierwszym kroku sygnał próbkowany z częstotliwością 360 Hz przechodzi przez **filtr dolnoprzepustowy** o 25 współczynnikach. W generatorze liczby 5 i 15 Hz określają granice pasma idealnego filtru pasmowoprzepustowego. Po skróceniu odpowiedzi impulsowej oknem Hamminga do 25 próbek największe wzmocnienie wypada przy 0 Hz.
 
 Metoda projektowania to **okienkowy sinc** (windowed sinc):
 
@@ -158,8 +158,8 @@ Parametry:
 | Parametr                | Wartość                      |
 | ----------------------- | ---------------------------- |
 | Długość filtru N        | 25 współczynników            |
-| Dolna f. graniczna fc₁  | 5 Hz (znorm. 5/360)          |
-| Górna f. graniczna fc₂  | 15 Hz (znorm. 15/360)        |
+| Dolna granica pasma filtru idealnego fc₁ | 5 Hz (znorm. 5/360)          |
+| Górna granica pasma filtru idealnego fc₂ | 15 Hz (znorm. 15/360)        |
 | Skala całkowitoliczbowa | ×1000 (dzielona /1000 w RQL) |
 
 Uruchomienie skryptu:
@@ -172,9 +172,9 @@ python3 gen_bp_coef.py
 # Suma (wzmocnienie DC): 494 / 1000 = 0.4940
 ```
 
-Wygenerowany plik jest identyczny z `examples/ecg/rec205/bp_coef.txt` oraz `test/IntegrationTest/ecg_qrs/bp_coef.txt`. Współczynniki są symetryczne względem centrum (`n = 12`), co potwierdza fazę liniową filtru i stałe opóźnienie grupowe 12 próbek, bez zniekształceń fazowych morfologii QRS.
+Skrypt odtwarza pliki `examples/ecg/rec205/bp_coef.txt` i `test/IntegrationTest/ecg_qrs/bp_coef.txt` bajt po bajcie. Dzięki symetrii współczynników względem `n = 12` filtr ma liniową fazę i stałe opóźnienie grupowe 12 próbek.
 
-Zwróć uwagę na rzeczywistą charakterystykę amplitudową tego krótkiego filtru przy `N = 25` i `fs = 360 Hz`: okno trwa jedynie `25/360 ≈ 69,4 ms`, czyli znacznie krócej niż jeden okres częstotliwości 5 Hz (`72` próbki). Obcięcie różnicy `h_lp2 − h_lp1` do 25 próbek z oknem Hamminga zostawia w oknie przede wszystkim dodatni listek główny o sumie całkowitej 494 (`0,4927` przed zaokrągleniem). Sam etap 1 ma więc maksimum wzmocnienia dla składowej stałej (`0 Hz`: `494/1000 = 0,494`, czyli `−6,13 dB`) i działa jak filtr **dolnoprzepustowy**: przy `5 Hz` daje `0,478` (`−6,42 dB`), przy `10 Hz` `0,428` (`−7,37 dB`), przy `15 Hz` `0,350` (`−9,13 dB`, spadek o `3,0 dB` względem DC), przy `30 Hz` `0,073` (`−22,7 dB`), a od `40 Hz` wzwyż nie przekracza `0,0046` (`≤ −46,8 dB`; dla `50 Hz` jest to `0,0033` / `−49,5 dB`, dla `60 Hz` `0,0020` / `−54,0 dB`). Krok 1 skutecznie tłumi zatem szumy wysokoczęstotliwościowe, lecz nie usuwa jeszcze składowej stałej ani wolnego dryftu linii bazowej - te zostają wyzerowane dopiero przez filtr różniczkujący w kroku 2.
+Przy 360 Hz okno 25 próbek trwa około 69,4 ms. Jeden okres sygnału 5 Hz zajmuje 72 próbki. W oknie mieści się głównie dodatni listek główny różnicy `h_lp2 − h_lp1`. Suma współczynników wynosi 0,4927 przed skalowaniem i 494 po przemnożeniu przez 1000 i zaokrągleniu. Przed rzutowaniem wyniku na liczbę całkowitą **wzmocnienie składowej stałej wynosi `494/1000 = 0,494`** (−6,13 dB). Przy 5, 10, 15 i 30 Hz wzmocnienie wynosi odpowiednio 0,478 (−6,42 dB), 0,428 (−7,37 dB), 0,350 (−9,13 dB, o 3,0 dB poniżej maksimum) i 0,073 (−22,7 dB). Od 40 Hz do częstotliwości Nyquista wzmocnienie pozostaje poniżej 0,0046 (−46,8 dB). Przy 50 Hz wynosi 0,0033 (−49,5 dB), a przy 60 Hz 0,0020 (−54,0 dB). Drugi krok usuwa składową stałą i tłumi powolny dryft linii bazowej.
 
 #### Filtr różniczkujący - `gen_d_coef.py`
 
@@ -190,7 +190,7 @@ Współczynniki (zapisane w `d_coef.txt` w kolejności od najstarszej do najnows
 h = [−1, −2, 0, 2, 1]
 ```
 
-Właściwości filtru przy fs = 360 Hz:
+W tabeli podano wzmocnienie dla liniowych splotów FIR przy próbkowaniu 360 Hz, z pominięciem rzutowania `int` między etapami. Maksimum i pasmo kaskady wyznaczono na siatce od 0 do 180 Hz z krokiem 0,1 Hz.
 
 | Właściwość                               | Wartość                                                                           |
 | ---------------------------------------- | --------------------------------------------------------------------------------- |
@@ -207,11 +207,11 @@ python3 gen_d_coef.py
 # Suma (wzmocnienie DC): 0  (powinno byc 0)
 ```
 
-Wygenerowany plik jest identyczny z `examples/ecg/rec205/d_coef.txt` oraz `test/IntegrationTest/ecg_qrs/d_coef.txt`. Dopiero złożenie kroków 1 i 2 tworzy efektywną filtrację pasmowoprzepustową pasma QRS (`8,2–24,6 Hz` przy `−3 dB` i zerowym wzmocnieniu DC). W samym RQL okno `bp_out@(1,5)` umieszcza najnowszą próbkę pod indeksem `0`, a najstarszą pod `4`, więc iloczyn `bp_out[_]*df[_]` odwraca znak pochodnej względem wzoru wyżej; nie wpływa to na dalszy przebieg potoku, ponieważ krok 3 natychmiast podnosi `d_out[0]` do kwadratu (`(−d)² = d²`).
+Wygenerowany plik jest identyczny z `examples/ecg/rec205/d_coef.txt` oraz `test/IntegrationTest/ecg_qrs/d_coef.txt`. **Charakterystykę pasmowoprzepustową ma kaskada obu filtrów.** W RQL okno `bp_out@(1,5)` umieszcza najnowszą próbkę pod indeksem `0`, a najstarszą pod `4`. Iloczyn `bp_out[_]*df[_]` odwraca więc znak pochodnej względem podanego wzoru. Znak znika w kroku 3 po podniesieniu `d_out[0]` do kwadratu, bo `(−d)² = d²`.
 
 ### Implementacja potoku w RQL - `rec205-detect.rql`
 
-Plik `rec205-detect.rql` wczytuje oba kanały EKG (`MLII` i `V1`), prowadzi pięcioetapowy potok Pan-Tompkins nad kanałem `MLII` i zestawia wynik detekcji z oboma surowymi kanałami w strumieniu `detect_out`:
+Plik `rec205-detect.rql` wczytuje oba kanały EKG (`MLII` i `V1`), przetwarza kanał `MLII` w pięciu etapach i łączy wynik z oboma surowymi kanałami w strumieniu `detect_out`.
 
 ```rql
 # Okna wydzielone automatycznie z FROM mają pozostać w pamięci
@@ -225,7 +225,7 @@ DECLARE d_coef INTEGER[5]   STREAM df,  1 TEXTFILE 'd_coef.txt' LOOP
 SELECT ecg.MLII            STREAM mlii    FROM ecg VOLATILE
 SELECT ecg.V1              STREAM v1      FROM ecg VOLATILE
 
-# 1. Filtr pasmowoprzepustowy (5-15 Hz) - splot FIR 25-tap
+# 1. Filtr dolnoprzepustowy FIR o 25 współczynnikach
 SELECT mlii[_]*bpf[_]      STREAM bp_acc  FROM mlii@(1,25)+bpf VOLATILE
 SELECT int(bp_acc[0]/1000) STREAM bp_out  FROM SUMC(bp_acc) VOLATILE
 
@@ -307,7 +307,7 @@ Surowy sygnał z odprowadzenia V1 tego samego nagrania (lokalna linia bazowa ok.
 
 **\[detect-out-2] linia zielona - sygnał detekcji QRS (`(mwi[0]-mwi_thr[0]*2)*5`)**
 
-Sygnał wyniku potoku Pan-Tompkins. Wartość **dodatnia** oznacza przekroczenie dwukrotności bieżącej średniej ruchomej (`mwi > 2·mwi_thr`). Na Rys. 61 widoczne są trzy schodkowe impulsy dodatnie (wartości +5 i +10) przesunięte o ok. 9–10 próbek w prawo (ku późniejszym chwilom) względem kolejnych pików R w MLII i szerokie na ok. 31–38 próbek (~86–106 ms), co wynika z opóźnienia grupowego filtrów FIR (12 + 2 próbki) oraz przyczynowego uśredniania w 30-próbkowym oknie `mwi`. Między uderzeniami w tym fragmencie przebieg leży na 0 (po obcięciu całkowitym `int(...)` `mwi` przyjmuje tu wartości 0, 1, 2, a `mwi_thr` wynosi 0; w skali całego 650-tysięcznego nagrania `detect_out[2]` mieści się w przedziale od −10 do +30).
+Wskaźnik progowy na wyjściu potoku. Wartość **dodatnia** oznacza przekroczenie dwukrotności bieżącej średniej ruchomej (`mwi > 2·mwi_thr`). Na Rys. 61 widoczne są trzy schodkowe impulsy dodatnie (wartości +5 i +10) przesunięte o ok. 9–10 próbek w prawo (ku późniejszym chwilom) względem kolejnych pików R w MLII i szerokie na ok. 31–38 próbek (~86–106 ms), co wynika z opóźnienia grupowego filtrów FIR (12 + 2 próbki) oraz przyczynowego uśredniania w 30-próbkowym oknie `mwi`. Między uderzeniami w tym fragmencie przebieg leży na 0 (po obcięciu całkowitym `int(...)` `mwi` przyjmuje tu wartości 0, 1, 2, a `mwi_thr` wynosi 0; w skali całego 650-tysięcznego nagrania `detect_out[2]` mieści się w przedziale od −10 do +30).
 
 **Co wynika z samego wykresu, a co wymaga adnotacji nagrania**
 
