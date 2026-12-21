@@ -19,6 +19,8 @@ Otwórz `plan.svg` w przeglądarce. Zielone koło oznacza źródło `src`, z kt�
 
 <figure><img src="../../assets/rql2svg-plan.svg" alt="Plan zapytania wygenerowany przez rql2svg: zielone źródło src o interwale 1/2 zasila strumień wynikowy dst z kartą pola a*2"><figcaption><p>Plan zapytania z przykładu <code>demo/plan.rql</code> wygenerowany poleceniem <code>rql2svg --cards</code></p></figcaption></figure>
 
+Znaczenie wszystkich znaków na rysunku wyjaśnia rozdział [Notacja graficzna planów zapytań](../../notacja-graficzna/README.md).
+
 W [przykładzie z trzema źródłami](../../kompilacja-zapytan/debugowanie-kompilacji.md#plan-zapytania-w-svg) możesz porównać rysunek z tekstowym planem i sprawdzić, które strumienie zasilają wynik.
 
 ## Pliki i opcje
@@ -36,7 +38,7 @@ W tym przykładzie w bieżącym katalogu powstaną `demo_plan.svg` i `index.html
 | `--outfile PLIK` | Wybiera nazwę pliku dla jednego zapytania. `--outfile -` wysyła sam SVG na standardowe wyjście. |
 | `--index` | Tworzy dodatkowo galerię `index.html` z kodem źródłowym zapytań. Wyklucza `--outfile`. |
 | `--cards` | Dodaje karty pól i reguł. |
-| `--alphabet` | Pokazuje uproszczony przepływ bez warstwy stanu, oznaczeń początku logicznego i ogona oraz liter portów. Wyklucza `--cards`. |
+| `--alphabet` | Pokazuje [widok uproszczony](../../notacja-graficzna/reguly-poprawnosci.md#widok-uproszczony): bez warstwy stanu, oznaczeń początku logicznego i ogona, liter portów i powtarzających się stempli. Wyklucza `--cards`. |
 | `--invert` | Rysuje jasne elementy na czarnym tle. |
 | `--mono` | Usuwa kolorowe wyróżnienia. |
 | `--font "IBM Plex Mono"` | Wskazuje rodzinę fontów zapisaną w SVG. |

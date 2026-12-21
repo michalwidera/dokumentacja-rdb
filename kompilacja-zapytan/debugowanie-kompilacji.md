@@ -94,7 +94,7 @@ rql2svg query.rql --cards --outfile plan.svg
 
 <figure><a href="../assets/rql2svg-debug.svg"><img src="../assets/rql2svg-debug.svg" alt="Plan zapytania wygenerowany przez rql2svg: operator + łączy core0 i core1 w merged, z którego powstaje result; oddzielny tor pokazuje core2"></a><figcaption><p>Plan zapytania z pliku <code>query.rql</code> wygenerowany poleceniem <code>rql2svg --cards</code></p></figcaption></figure>
 
-Kliknij rysunek, aby otworzyć SVG w pełnym rozmiarze. Na lewo od `merged` znak `+` odpowiada instrukcji `STREAM_ADD`, a `W = 1` odpowiada adnotacji `tail=1`. Na karcie `result` widać, że zapytanie dwukrotnie wybiera tę samą parę pól. Strumień `core2` biegnie osobnym torem, bo żaden `SELECT` go nie używa.
+Kliknij rysunek, aby otworzyć SVG w pełnym rozmiarze. Na lewo od `merged` znak `+` odpowiada instrukcji `STREAM_ADD`, a `W = 1` odpowiada adnotacji `tail=1`. Na karcie `result` widać, że zapytanie dwukrotnie wybiera tę samą parę pól. Strumień `core2` biegnie osobnym torem, bo żaden `SELECT` go nie używa. Znaczenie wszystkich znaków opisuje rozdział [Notacja graficzna planów zapytań](../notacja-graficzna/README.md).
 
 ### Graf zależności w formacie DOT
 
