@@ -271,24 +271,26 @@ Nazwy przy `broadcast` oznaczają argument `dueNames_`, a nie gwarancję wysłan
 
 ## Realizacja algebraiczna - powiązanie kodu z równaniami
 
-Każdy kluczowy fragment algorytmu opisanego na tej stronie jest bezpośrednią realizacją równań z [algebry regularnych serii czasowych](../podstawy-matematyczne/algebra-regularnych-serii-czasowych.md) i [formalnych dowodów](../podstawy-matematyczne/formalne-podstawy-i-dowody.md).
+Kluczowe fragmenty algorytmu realizują równania z [algebry regularnych serii czasowych](../podstawy-matematyczne/algebra-regularnych-serii-czasowych.md) i [formalnych dowodów](../podstawy-matematyczne/formalne-podstawy-i-dowody.md).
 
-### Operatory algebraiczne w `SOperations.hpp`
+### Mapy odczytu w `SOperations.hpp`
 
-Plik `src/include/SOperations.hpp` koduje operatory algebry wprost jako funkcje na liczbach wymiernych:
+Funkcje z pliku `src/include/SOperations.hpp` podają, który rekord źródła czyta dany rekord wyniku:
 
 | Operator | Symbol | Funkcja w kodzie |
 |---|---|---|
-| Przeplot | φ | `Hash(Δa, Δb, i, retPos)` |
-| Rozplątanie lewostronne | Θ | `Div(Δa, Δb, i)` |
-| Rozplątanie prawostronne | ∼Θ | `Mod(Δa, Δb, i)` |
-| Różnica | δ | `Subtract(Δa, Δb, i)` |
-| Agregacja i serializacja | Ψ | `agse(offset, step)` |
+| Przeplot | φ | `Hash(deltaA, deltaB, i, retPos)` |
+| Rozplątanie lewostronne | Θ | `Div(deltaA, deltaB, i)` |
+| Rozplątanie prawostronne | ∼Θ | `Mod(deltaA, deltaB, i)` |
+| Różnica | δ | `Subtract(deltaSource, deltaTarget, i)` |
+| Suma | Σ | `Add(deltaOut, deltaSrc, n)` |
 
-Każda z tych funkcji jest dosłownym przekładem wzoru z algebry. `Div` realizuje rozplątanie lewostronne:
+Interwały mają typ `boost::rational<int>`, ale mapy nie dzielą ich w tym typie. Mnożą liczniki i mianowniki w `__int128`, a podłogę albo sufit wyznaczają jednym dzieleniem całkowitym. `Div` realizuje rozplątanie lewostronne:
 
 ```cpp
-return i + ceilR((i + 1) * deltaA / deltaB);
+const __int128 numerator   = (__int128{i} + 1) * deltaA.numerator() * deltaB.denominator();
+const __int128 denominator = __int128{deltaA.denominator()} * deltaB.numerator();
+return saturatedIndex(i + ((numerator + denominator - 1) / denominator));
 ```
 
 \\[
@@ -298,38 +300,37 @@ a_{n} = c_{n+\left\lceil \frac{(n+1)\Delta_{a}}{\Delta_{b}} \right\rceil}
 `Mod` realizuje rozplątanie prawostronne:
 
 ```cpp
-return i + floorR(i * deltaB / deltaA);
+const __int128 numerator   = __int128{i} * deltaB.numerator() * deltaA.denominator();
+const __int128 denominator = __int128{deltaB.denominator()} * deltaA.numerator();
+return saturatedIndex(i + (numerator / denominator));
 ```
 
 \\[
 b_{n} = c_{n+\left\lfloor \frac{n\Delta_{b}}{\Delta_{a}} \right\rfloor}
 \\]
 
-`Hash` implementuje test z definicji przeplotu - warunek \\(\left\lfloor iz \right\rfloor = \left\lfloor (i+1)z \right\rfloor\\) przy \\(z = \Delta_{b}/(\Delta_{a}+\Delta_{b})\\) - i zwraca odpowiedni offset do strumienia A albo B.
+`Hash` implementuje test z definicji przeplotu: przy \\(z = \Delta_{b}/(\Delta_{a}+\Delta_{b})\\) sprawdza, czy \\(\left\lfloor iz \right\rfloor = \left\lfloor (i+1)z \right\rfloor\\). Jeśli tak, rekord pochodzi ze strumienia B, a w przeciwnym razie ze strumienia A. Parametr `retPos` dostaje indeks rekordu w wybranym strumieniu.
 
-Pomocnicze funkcje `floorR()` i `ceilR()` operują wyłącznie na `boost::rational<int>`, nigdy nie przechodząc przez `double`. Jest to bezpośrednia realizacja wymagania z [Twierdzenia 2](../podstawy-matematyczne/formalne-podstawy-i-dowody.md): niejawne rzutowanie na `float` łamie założenia twierdzenia Fraenkela - materializacja do postaci zmiennoprzecinkowej musi być odłożona do momentu jawnego zastosowania podłogi lub sufitu.
+Wynik jest dokładny dla każdego indeksu od 0 do `INT_MAX`, bo rachunek nie przechodzi przez `double`, a iloczyny pośrednie mieszczą się w `__int128`. Wymaga tego [Twierdzenie 2](../podstawy-matematyczne/formalne-podstawy-i-dowody.md): zaokrąglenie zmiennoprzecinkowe przed podłogą lub sufitem łamie założenia twierdzenia Fraenkela. Indeks większy niż `INT64_MAX` jest zastępowany tą granicą; rekordu o takim indeksie nie ma.
 
-### `TimeLine` jako minimalna baza układu pokrywającego
+Okno `@` (agregacja i serializacja, Ψ) nie ma osobnej mapy. Pozycję w ciągu spłaszczonych wartości źródła liczy `dataModel`, a na indeks rekordu zamienia ją `floorDiv()` z tego samego pliku, czyli dzielenie całkowite zaokrąglające w dół.
 
-Konstruktor `TimeLine` wyznacza **pierwotny zbiór interwałów** - usuwa wszystkie delty będące całkowitą wielokrotnością innej delty ze zbioru. Interwał jest pierwotny, gdy żaden mniejszy interwał z zestawu nie jest jego dzielnikiem z ilorazem naturalnym. Jest to wyznaczanie minimalnego układu pokrywającego (_covering system_) w rozumieniu twierdzenia Fraenkela: tylko pierwotne delty generują niezależne sekwencje Beatty'ego i tylko one są potrzebne do wyznaczenia pełnej siatki czasowej.
+### `TimeLine`: siatka czasu w całkowitych taktach
 
-Metoda `getNextTimeSlot()` - opatrzona komentarzem `// MAGIC Warning` w źródle - generuje kolejne punkty siatki jako:
+Konstruktor `TimeLine` odrzuca interwały będące całkowitą wielokrotnością mniejszego interwału ze zbioru. Nie gubi przez to żadnego slotu: każdy termin odrzuconego interwału jest też terminem jednego z zachowanych.
+
+Każdy zachowany interwał jest całkowitą liczbą \\(k_{i}\\) taktów wspólnej podstawy \\(\tau\\). `getNextTimeSlot()` wyznacza następny slot jako:
 
 \\[
-t_{k} = \min_{\delta \in \mathrm{sr}} \left(\delta \cdot \mathrm{counter}[\delta]\right)
+t = \tau \cdot \min_{i} \left(m_{i} k_{i}\right)
 \\]
 
-gdzie `sr` to pierwotny zbiór interwałów, a \\(\mathrm{counter}[\delta]\\) zlicza dotychczasowe „trafienia" każdej delty. Pętla dwufazowa - osobno wyznaczenie minimum, osobno inkrementacja liczników - gwarantuje poprawną obsługę kolizji: kilka delt może wyznaczać ten sam slot jednocześnie.
+gdzie \\(m_{i}\\) jest numerem najbliższego terminu interwału \\(i\\). Następnie metoda zwiększa licznik każdego interwału, którego termin wypadł w tej chwili. Kilka interwałów może więc wskazać ten sam slot, ale slot pojawia się na siatce raz. Porównywane są liczby całkowite, więc błąd zaokrągleń nie narasta z czasem. Oś kończy się na [horyzoncie](#horyzont-osi-czasu).
 
-> **ℹ️ Info**
->
-> Komentarz `// MAGIC Warning` w źródle `CRSMath.cpp` oznacza, że algorytm jest poprawny z nieoczywistego powodu. Nie wystarczy intuicja - poprawność gwarantuje twierdzenie Fraenkela. Ponieważ `sr` zawiera wyłącznie pierwotne interwały (żaden nie jest wielokrotnością innego), liczniki poszczególnych delt nigdy nie „wychodzą przed siebie" w sposób, który pominąłby lub zdublował slot. Kolizja - gdy dwie delty wskazują na ten sam slot - jest przypadkiem legalnym i jest obsługiwana przez drugą pętlę. „Magia" polega na tym, że prosta formuła `min(δ·counter[δ])` z automatyczną inkrementacją jest równoważna pełnemu generatorowi sekwencji Beatty'ego dla całego układu pokrywającego.
-
-### `isThisDeltaAwaitCurrentTimeSlot()` jako test przynależności do sekwencji Beatty'ego
+### `isThisDeltaAwaitCurrentTimeSlot()`: test podzielności
 
 ```cpp
-boost::rational<int> value = ctSlot_ / inDelta;
-return (value.denominator() == 1);
+return slotsAt(ctSlot_, inDelta).has_value();
 ```
 
-Test sprawdza, czy \\(t_{\mathrm{slot}} / \Delta \in \mathbb{N}\\) - czy bieżący slot jest całkowitą wielokrotnością delty zapytania. W języku teorii sekwencji Beatty'ego: punkt \\(t\\) należy do sekwencji o gęstości \\(\Delta\\) wtedy i tylko wtedy, gdy \\(t/\Delta\\) jest liczbą naturalną. Warunek na mianownik równy 1 wynika z arytmetyki `boost::rational` - ułamek jest zawsze w postaci zredukowanej, więc mianownik 1 oznacza dokładnie liczbę całkowitą bez żadnych zaokrągleń.
+Zapytanie jest należne w bieżącym slocie wtedy i tylko wtedy, gdy \\(t_{\mathrm{slot}} / \Delta \in \mathbb{N}\\). `slotsAt()` sprawdza to resztą z dzielenia iloczynów liczników i mianowników w `__int128`. Przy reszcie zerowej zwraca numer slotu, a w przeciwnym razie brak wartości.

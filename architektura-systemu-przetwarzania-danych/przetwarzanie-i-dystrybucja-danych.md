@@ -53,9 +53,9 @@ Proponuję uruchomić drugie okno terminala i tam kontynuować sesję. W drugim 
 $ xqry -d
 name  | duration | size | count | location      | cap
 ------+----------+------+-------+---------------+----
-str1  | 1/10     | 6912 | 864   |               | 0
-core0 | 1/10     | -1   | 49    | datafile1.txt | 1
-core1 | 1/5      | -1   | 25    | /dev/urandom  | 1
+core0 | 1/10     | -1   | 50    | datafile1.txt | 4
+core1 | 1/5      | -1   | 24    | /dev/urandom  | 3
+str1  | 1/10     | 384  | 48    |               | 0
 ```
 
 Powinno się pojawić coś podobnego. Oczywiście liczniki danych przy str1 powinny się różnić. Logicznym jest że za każdym odczytem otrzymamy większe wartości dotyczące rozmiaru zgromadzonego strumienia str1.

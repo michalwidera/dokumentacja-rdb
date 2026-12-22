@@ -72,7 +72,7 @@ Plik zrzutu nie zawiera nagłówka `.desc` - przy otwieraniu w `xtrdb` należy p
 ```
 $ xtrdb
 > storage temp
-> open str1_zapis_anomalii_dump { INTEGER a }
+> open str1_zapis_anomalii_dump.tmp { INTEGER a }
 > size
 > list 6
 > quit

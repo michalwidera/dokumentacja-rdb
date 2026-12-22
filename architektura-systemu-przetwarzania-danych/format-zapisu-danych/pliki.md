@@ -119,7 +119,7 @@ Wartość jest zawsze zapisana w **postaci nieskracalnej**, a mianownik jest zaw
 * liczba całkowita zapisuje się jako `n/1` - pole `RATIONAL` o mianowniku 1 to dokładnie liczba całkowita, bez zaokrągleń (na tym niezmienniku opiera się też test podzielności slotu w [algorytmie przeglądu drzewa zapytań](../../realizacja-zapytan/algorytm-przegladu-drzewa-zapytan.md));
 * mianownik nigdy nie jest zerem - żadna droga zapisu w systemie takiej pary nie produkuje.
 
-Niezmiennik opisuje jednak zapis, a nie każdy plik, który silnikowi można podstawić. Od 23 września 2026 odczyt sprawdza go na granicy bajty–wartość: para, której mianownik jest mniejszy lub równy zeru, daje `NULL`, a nie liczbę wymierną. Obejmuje to wyzerowany rekord (`0/0`), mianownik równy `INT_MIN` i parę `INT_MIN/-1`, czyli dokładnie te bajty, na których poprzednia wersja kończyła przerwaniem procesu przez `SIGFPE`. Para z dodatnim mianownikiem przechodzi też przez normalizację, więc zapis skracalny wraca skrócony (`2/4` jako `1/2`). Para `1/-2` daje `NULL`, ponieważ jej mianownik jest ujemny. Dla pliku zapisanego przez system nie zmienia to nic - takich par nie ma w nim żadna.
+Niezmiennik opisuje jednak zapis, a nie każdy plik, który silnikowi można podstawić. Odczyt sprawdza go na granicy bajty–wartość: para, której mianownik jest mniejszy lub równy zeru, daje `NULL`, a nie liczbę wymierną. Obejmuje to wyzerowany rekord (`0/0`), mianownik równy `INT_MIN` i parę `INT_MIN/-1`. Para z dodatnim mianownikiem przechodzi też przez normalizację, więc zapis skracalny wraca skrócony (`2/4` jako `1/2`). Para `1/-2` daje `NULL`, ponieważ jej mianownik jest ujemny. Dla pliku zapisanego przez system nie zmienia to nic - takich par nie ma w nim żadna.
 
 Pola typu `RATIONAL` produkują reduktory `MIN`, `MAX`, `AVG` i `SUMC`, gdy wartość wejściowa ma typ `BYTE`, `INTEGER`, `UINT` albo `RATIONAL`. Dotyczy to reduktorów bieżącego rekordu w `FROM`, wygaszanej notacji `.min`/`.max`/`.avg`/`.sumc` oraz agregatów historii `AGG(wyrażenie : W)` w liście `SELECT`. Wejście `FLOAT` lub `DOUBLE` zachowuje własny typ (→ [Operatory agregujące](../../konstrukcja-jezyka-zapytan/polecenie-select/operatory-agregujace.md)). Reduktor nad wejściem całkowitym lub wymiernym jest w praktyce głównym źródłem typu `RATIONAL` w artefakcie.
 
@@ -195,9 +195,9 @@ Rozmiar rekordu: INTEGER (4 B) + FLOAT (4 B) = **8 bajtów**. Plik wynikowy `str
 
 ### Odczyt rekordu, którego nie ma
 
-Żądanie indeksu leżącego za ostatnim rekordem - albo odczyt z pustego magazynu - nie jest odczytem udanym. Od 23 września 2026 `storage::read()` i `storage::revRead()` oddają w takim razie osobny status `NoSuchRecord`, zerują bufor docelowy i ustawiają **cały wzorzec null na jedynki**: rekord, którego nie ma, jest wartością nieokreśloną, nie rekordem zerowym. Jest to ta sama konwencja, którą `dataModel::fetchBack()` i `fetchForward()` stosują dla odczytu poza zgromadzoną historią.
+Żądanie indeksu leżącego za ostatnim rekordem - albo odczyt z pustego magazynu - nie jest odczytem udanym. `storage::read()` i `storage::revRead()` oddają w takim razie osobny status `NoSuchRecord`, zerują bufor docelowy i ustawiają **cały wzorzec null na jedynki**: rekord, którego nie ma, jest wartością nieokreśloną, nie rekordem zerowym. Jest to ta sama konwencja, którą `dataModel::fetchBack()` i `fetchForward()` stosują dla odczytu poza zgromadzoną historią.
 
-Ma to znaczenie dla wyniku, nie tylko dla diagnostyki. Wcześniej ta gałąź zwracała powodzenie i oznaczała wyzerowany rekord jawnie jako **nie**-null, więc semantyka pochłaniania `NULL`-i się nie włączała i reduktory `MIN`, `MAX`, `SUMC` i `AVG` składały sfałszowane zero do wyniku zamiast pominąć brakujący rekord (→ [Operatory agregujące](../../konstrukcja-jezyka-zapytan/polecenie-select/operatory-agregujace.md)). Narzędzie `xtrdb` rozróżnia wstępną odmowę indeksu poza zakresem (`record out of range`, bez zmiany payloadu) od nieudanego odczytu dopuszczonego indeksu (`error` i, dla listy, `fetch error`). Szczegóły opisuje [xtrdb](../../zalaczniki/opcje-wywolania/xtrdb.md#odczyt-i-zapis-rekordów).
+Ma to znaczenie dla wyniku, nie tylko dla diagnostyki. Dzięki temu reduktory `MIN`, `MAX`, `SUMC` i `AVG` pomijają brakujący rekord, zamiast dołożyć do wyniku fałszywe zero (→ [Operatory agregujące](../../konstrukcja-jezyka-zapytan/polecenie-select/operatory-agregujace.md)). Narzędzie `xtrdb` rozróżnia wstępną odmowę indeksu poza zakresem (`record out of range`, bez zmiany payloadu) od nieudanego odczytu dopuszczonego indeksu (`error` i, dla listy, `fetch error`). Szczegóły opisuje [xtrdb](../../zalaczniki/opcje-wywolania/xtrdb.md#odczyt-i-zapis-rekordów).
 
 Wzorzec null żyje w payloadzie i w indeksie `.meta`, czyli wewnątrz silnika. Zrzut `DO DUMP` go nie niesie - rekord nieistniejący zapisuje się w nim jako zera nieodróżnialne od danych (→ [Realizacja alarmowania](../../realizacja-zapytan/realizacja-alarowania.md#kontrakt-zrzutu-same-wartości-bez-null-i-bez-przerw)).
 
@@ -467,7 +467,7 @@ _Rys. 19. Persystencja i odtwarzanie stanu po restarcie_
 | `segments()` | Zwraca wszystkie segmenty RLE: zatwierdzone (z dysku) oraz bieżący (z pamięci), jeżeli jest niepusty. Nie obejmuje nadpisań z `.meta.shadow`. Służy do inspekcji i testów. |
 | `totalRecords()` | Suma rekordów we wszystkich segmentach (committed + pending). |
 | `isEmpty()` | Skrót: `totalRecords() == 0`. |
-| `rotate(percounter)` | Rotuje plik indeksu: przemianowuje bieżący plik `.meta` na `.meta.old<N>`, tworzy nowy pusty plik. Wywoływana przez `storage::detectStartupState()` po wykryciu rotacji pliku danych (plik danych pusty, indeks niepusty). Gdy `percounter < 0`, plik nie jest przemianowywany - wykonywany jest tylko reset indeksu. |
+| `rotate(percounter, reopen)` | Rotuje plik indeksu: zapisuje oczekujący wpis i przemianowuje bieżący plik `.meta` na `.meta.old<N>`. Wywoływana przez destruktor `storage` przy zamknięciu sesji z `reopen=false`: odłącza wtedy indeks od pliku i nie tworzy nowego. Przy `reopen=true` zakłada pusty indeks do dalszego zapisu. Gdy `percounter < 0`, plik nie jest przemianowywany. |
 | `reset()` | Czyści indeks w miejscu: zeruje liczniki, przepisuje plik z samym nagłówkiem bez zmiany jego nazwy. Wywołuje też `discardShadow()`. Wywoływany przez `storage` przy czyszczeniu bez zachowania historii (np. po `purge()`). |
 
 ### Interfejs cienia indeksu
@@ -489,7 +489,7 @@ storage.write(rec1)           → onRecordAppended([F,F,F]) + flushCurrentEntry(
 storage.write(rec2_val_null)  → onRecordAppended([T,F,F]) + flushCurrentEntry()
 storage.write(rec3)           → onRecordAppended([F,F,F]) + flushCurrentEntry()
 
-Plik .meta po powyższych operacjach (4 flushe, 2 segmenty):
+Plik .meta po powyższych operacjach (4 flushe, 3 segmenty):
   [isGap=F, count=2, bitset=[F,F,F]]   ← wpis 0
   [isGap=F, count=1, bitset=[T,F,F]]   ← wpis 1  (rec2)
   [isGap=F, count=1, bitset=[F,F,F]]   ← wpis 2  (rec3, bieżący w pamięci)
@@ -509,7 +509,7 @@ Plik cienia umożliwia modyfikację zarejestrowanych rekordów bez niszczenia da
 
 | Pole       | Rozmiar       | Opis                           |
 | ---------- | ------------- | ------------------------------ |
-| `position` | 8 B (size\_t) | indeks rekordu w pliku głównym |
+| `position` | 8 B (size\_t) | przesunięcie rekordu w pliku głównym w bajtach (`i × R`) |
 | `data`     | R bajtów      | nowe wartości rekordu          |
 
 Każda modyfikacja dopisuje nowy wpis na koniec pliku cienia. Przy wielu modyfikacjach tego samego rekordu plik może zawierać wiele wpisów dla tej samej pozycji - aktualny jest ostatni.
@@ -523,7 +523,7 @@ Priorytety odczytu to reguła rozstrzygania, z którego źródła system ma zwr�
 %% pdf-width: 100%
 flowchart LR
     Q["Odczyt rekordu na pozycji P"]
-    Q --> SH{"Szukaj P w .shadow\n(od końca)"}
+    Q --> SH{"Szukaj pozycji P×R w .shadow\n(od końca)"}
     SH -->|znaleziono| RET1["Zwróć dane z .shadow\n(najnowsza modyfikacja)"]
     SH -->|nie znaleziono| MAIN["Odczyt z pliku głównego\npread(fd, pos=P×R)"]
     MAIN --> RET2["Zwróć dane oryginalne"]
@@ -543,10 +543,10 @@ sequenceDiagram
     participant Shadow as .shadow
     participant Main as plik główny
 
-    App->>Shadow: odczyt wszystkich wpisów (i, data_i)
+    App->>Shadow: odczyt wszystkich wpisów (position, data_i)
     loop dla każdego wpisu
-        Shadow-->>App: (position=i, data=data_i)
-        App->>Main: pwrite(data_i, offset=i×R)
+        Shadow-->>App: (position=i×R, data=data_i)
+        App->>Main: pwrite(data_i, offset=position)
     end
     App->>Shadow: ftruncate(0) - wyczyść plik cienia
 ```
@@ -563,7 +563,7 @@ Rys. 21 przedstawia przebieg `merge()`: kolejne wpisy `(position, data)` z `.sha
 # Modyfikacja: pole 0 → 999
 
 # Plik .shadow po modyfikacji:
-# offset 0: [position=2 (8B)][999, 200 (8B)]
+# offset 0: [position=16 (8B)][999, 200 (8B)]   (16 = 2 × 8B)
 ```
 
 Odczyt rekordu 2 zwróci `[999, 200]`. Odczyt rekordu 0 i 1 zwróci dane z pliku głównego (nie ma ich w shadow).
@@ -651,7 +651,7 @@ sequenceDiagram
 
     Proc1->>Meta: onRecordAppended([F,F,F]) × 5
     Proc1->>MS: onRecordModified(2, [T,T,T]) → dołącz wpis (index=2)
-    Note over Meta: .meta bez zmian [allNull×5]
+    Note over Meta: .meta bez zmian [allPresent×5]
     Note over MS: .meta.shadow: [(index=2, [T,T,T])]
 
     Note over Proc1: restart
@@ -675,7 +675,7 @@ _Rys. 23. Cień indeksu - odtwarzanie wzorców null po restarcie_
 
 # Operacje:
 storage.write(rec2_corrected, pos=2)
-  → .shadow: dołącz (position=2, data_corrected)
+  → .shadow: dołącz (position=2×R, data_corrected)
   → storageShadow.onRecordModified(2, [F,F,F])
     → .meta.shadow: dołącz (index=2, [F,F,F])
 

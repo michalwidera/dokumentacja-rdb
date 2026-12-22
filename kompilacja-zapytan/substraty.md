@@ -157,36 +157,7 @@ Jeśli wszystkie warunki są spełnione, substrat `it` uznawany jest za duplikat
 
 ### Miejsce w potoku kompilacji
 
-Deduplikacja następuje po ustaleniu interwałów i uproszczeniu przesunięć w przeplocie, przed drugą kontrolą nazw substratów. Kolejność w `compiler::compile()` jest następująca:
-
-<div class="timeline compact">
-
-- `checkFunctionCalls` - nazwy i arność funkcji skalarnych
-- `checkStreamReducerFieldRefs` - reduktor strumieniowy poza klauzulą `FROM`
-- `expandStreamGenerators` - rozwinięcie rodzin strumieni
-- `snapshotNamedSourceRefs` - migawka odwołań użytkownika
-- `extractIntermediateStreams` - wyodrębnienie substratów
-- `validateSubstratNameUniqueness` - pierwsza kontrola przed sortowaniem
-- `expandSchemaWildcards` - rozwinięcie `*` oraz `[_]`
-- `resolveStreamIntervals` - obliczenie interwałów czasowych
-- `factorMatchedHashTimeMoves` - uproszczenie przesunięć w przeplocie
-- **`deduplicateSubstrats` - eliminacja duplikatów ← ten krok**
-- `validateSubstratNameUniqueness` - kontrola jednoznaczności nazw
-- `resolveFieldReferences` - rozwiązanie referencji do pól
-- `resolveWindowAggregates` - grupy agregatów okna rekordowego
-- `inferFieldShapes` - kształt pól wynikowych
-- `checkRuleConditionShapes` - obliczalność warunków reguł
-- `simplifyFieldExpressions` - uproszczenie programów pól i reguł
-- `shareEquivalentSelectComputations` - współdzielenie równoważnych obliczeń SELECT
-- `localizeFieldOffsets` - wyznaczenie przesunięć pól
-- `computeLogicalOrigin` - wyznaczenie początku logicznego
-- `computeStartupLatency` - obliczenie ogonów startowych
-- `computeRequiredCapacities` - obliczenie wymaganej historii
-- `validateConstraints` - kontrola ograniczeń operatorów
-- `applyCapacitiesToStreams` - zastosowanie pojemności
-- `topologicalSort` - końcowy porządek producent–konsument
-
-</div>
+Deduplikacja następuje po ustaleniu interwałów i uproszczeniu przesunięć w przeplocie, przed drugą kontrolą nazw substratów. Pełną kolejność etapów `compiler::compile()` podaje [Łańcuch etapów](przebiegi-kompilacji.md#łańcuch-etapów).
 
 Po optymalizacji nazwy pól strumieni publicznych muszą nadal zgadzać się z deskryptorami `.desc`. Kompilator oblicza ogony dla ostatecznego planu. Końcowe sortowanie topologiczne ustawia producentów przed ich konsumentami.
 
@@ -265,16 +236,16 @@ PUSH_ID(STREAM_ADD_s1_s2, 0)   ← pole STREAM_ADD_s1_s2_1 (a z s1)
 PUSH_ID(STREAM_ADD_s1_s2, 1)   ← pole STREAM_ADD_s1_s2_2 (b z s2)
 ```
 
-Po wchłonięciu `deduplicateSubstrats()` przepina `PUSH_STREAM` z `STREAM_ADD_s1_s2` na `mysum`. Bez aktualizacji `lSchema` tokeny `PUSH_ID` nosiłyby jednak starą nazwę, której `localizeFieldOffsets()` nie znajdzie w mapie offsetów. Dziś kończy się to błędem krytycznym kompilacji. Do 2026-09-14 brakujący klucz dostawał po cichu offset 0, czyli pozycję `s3` - pola z `mysum` były wtedy odczytywane z offsetu 0 zamiast z offsetu 1, a kompilator o tym nie informował.
+Po wchłonięciu `deduplicateSubstrats()` przepina `PUSH_STREAM` z `STREAM_ADD_s1_s2` na `mysum`. Bez aktualizacji `lSchema` tokeny `PUSH_ID` nosiłyby jednak starą nazwę, której `localizeFieldOffsets()` nie znajdzie w mapie offsetów, i kompilacja zakończyłaby się błędem krytycznym.
 
-### Poprawka: aktualizacja lSchema w deduplicateSubstrats
+### Aktualizacja lSchema w deduplicateSubstrats
 
 Aby uniknąć tej rozbieżności, `deduplicateSubstrats()` po zaktualizowaniu tokenów `PUSH_STREAM` wykonuje dodatkowy przebieg przez `lSchema` wszystkich zapytań i przepisuje:
 
 - tokeny `PUSH_ID(stara_nazwa, N)` na `PUSH_ID(nowa_nazwa, N)` - to przypadek pól z `buildOutputSchema` dla `STREAM_ADD`,
 - tokeny `PUSH_ID2("stara_nazwa[N]")` na `PUSH_ID2("nowa_nazwa[N]")` - to przypadek symbolicznych nazw tworzonych przez `buildOutputSchema` dla `STREAM_TIMEMOVE`, `STREAM_HASH`, `STREAM_SUBTRACT`.
 
-Po poprawce wyjście kompilatora (`xretractor -c`) dla strumienia `merged` z powyższego przykładu wygląda poprawnie:
+Wyjście kompilatora (`xretractor -c`) dla strumienia `merged` z powyższego przykładu:
 
 ```rasm
 merged(1/1)

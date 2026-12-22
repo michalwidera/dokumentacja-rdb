@@ -195,7 +195,7 @@ Plik zawiera surowe rekordy binarne bez żadnego nagłówka - każdy rekord ma r
 ```
 $ xtrdb
 > storage <ścieżka>
-> open <strumień>_<reguła>_dump { <typ> <pole> }
+> open <strumień>_<reguła>_dump.tmp { <typ> <pole> }
 > list
 > quit
 ```

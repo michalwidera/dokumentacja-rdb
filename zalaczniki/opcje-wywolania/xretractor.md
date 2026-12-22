@@ -94,7 +94,7 @@ Polecenie nie uruchamia planu. Próbuje zająć blokady rozpoznanych zasobów i 
 | Zakres | Działanie |
 | --- | --- |
 | Pliki blokad instancji | Przegląd katalogu `paths.lock_dir` wybranego konfiguracją, domyślnie katalogu tymczasowego procesu. |
-| Tożsamości IPC | Przegląd wspólnego `/tmp`; usunięcie porzuconej blokady oraz odpowiadającej jej kolejki poleceń, segmentu odpowiedzi i muteksu mapy. Obiekty instancji z żywym slotem w magistrali bieżącej przestrzeni pozostają. |
+| Tożsamości IPC | Przegląd wspólnego `/tmp`; usunięcie porzuconej blokady oraz odpowiadającej jej kolejki poleceń i segmentu odpowiedzi. Obiekty instancji z żywym slotem w magistrali bieżącej przestrzeni pozostają. |
 | Magistrala | Usunięcie segmentów bieżącej wersji `xrdbbus_v7`, których nikt nie trzyma blokadą obecności i w których żaden slot nie należy do żywej instancji. |
 
 Zakres nie jest ograniczony do jednej instancji wskazanej przez `--name` ani jednej przestrzeni `RDB_NAMESPACE`. Dostęp do zasobów nadal podlega uprawnieniom systemu plików. Polecenie nie wylicza i nie usuwa kolejek odpowiedzi klientów; nie usuwa też segmentów v5 i starszych, które nie uczestniczą w protokole blokady obecności.
@@ -184,10 +184,11 @@ W tym trybie dostępne są opcje tworzenia diagramów i zrzutów diagnostycznych
 
 ## Plik konfiguracyjny (TOML)
 
-Opcja `--config` (skrót `-g`) wskazuje plik konfiguracyjny także przy `-c`; bez niej program przeszukuje warstwowo dwie lokalizacje, w podanej kolejności, a każda kolejna warstwa nadpisuje klucze poprzedniej:
+Opcja `--config` (skrót `-g`) wskazuje plik konfiguracyjny także przy `-c`; bez niej program przeszukuje warstwowo poniższe lokalizacje, w podanej kolejności, a każda kolejna warstwa nadpisuje klucze poprzedniej:
 
 1. `/etc/retractor/retractor.toml` - warstwa systemowa,
-2. `$XDG_CONFIG_HOME/retractor/retractor.toml` (lub `~/.config/retractor/retractor.toml`) - warstwa użytkownika.
+2. tylko na macOS: `/usr/local/etc/retractor/retractor.toml`, a potem `/opt/homebrew/etc/retractor/retractor.toml` - warstwy systemowe w prefiksach instalacji,
+3. `$XDG_CONFIG_HOME/retractor/retractor.toml` (lub `~/.config/retractor/retractor.toml`) - warstwa użytkownika.
 
 Brak wykrytych plików jest **stanem poprawnym** - program startuje z wartościami domyślnymi. Istniejący plik z błędną składnią TOML zatrzymuje start: program zwraca niezerowy kod wyjścia i raportuje błąd na poziomie ERROR z nazwą pliku oraz przyczyną, także w kompilacji Release. Każda wczytywana warstwa musi być poprawna, nawet jeśli kolejna nadpisałaby jej klucze. Przy jawnie podanej ścieżce (`--config`) błędem pozostaje również brak pliku. Ten sam loader konfiguracji jest używany przez `xqry` (opcja `--config` pod skrótem `-e`) i `xtrdb`; te programy również odmawiają pracy przy uszkodzonym pliku. Opcja `--help` działa w każdym z trzech programów niezależnie od konfiguracji; `xretractor` pokazuje wtedy błąd w linii `Config:` pomocy. Sekcje `[ipc]` i `[timing]` dotyczą silnika i klienta `xqry`.
 
@@ -206,6 +207,7 @@ Brak wykrytych plików jest **stanem poprawnym** - program startuje z wartościa
 | `timing.query_no_data_timeout_ms` | `10000` | Czas braku danych, po którym klient `xqry` uznaje serwer za martwy. |
 | `scheduling.rt_priority` | `50` | Priorytet `SCHED_FIFO` w trybie `--realtime`; dopuszczalny zakres 1–99. |
 | `paths.lock_dir` | _(katalog tymczasowy systemu)_ | Katalog na pliki blokad instancji. Dla usług systemd zalecane `/var/run/retractor` lub `$XDG_RUNTIME_DIR`. Niepusta ścieżka musi być bezwzględna w każdej wczytywanej warstwie; względna zatrzymuje start z błędem ERROR zawierającym nazwę pliku i przyczynę, także w Release. Pusta wartość zachowuje domyślny katalog tymczasowy. Nie zmienia stałego katalogu `/tmp` blokad tożsamości IPC. |
+| `embedded.lenient_lock_dirs` | _(brak)_ | Czyta go tylko silnik osadzony ([API Python](../python-jupyter-api.md)), i tylko z jawnie wskazanego pliku konfiguracji. Lista bezwzględnych ścieżek katalogów blokad, w których dostępu odmawia wyłącznie trzymana blokada; inne katalogi są sprawdzane ściśle. Bez klucza taki łagodny tryb ma tylko systemowy katalog tymczasowy. Niepoprawny wpis daje `ConfigError`. `xretractor`, `xqry` i `xtrdb` nie używają tego klucza. |
 | `server.autoname` | `false` | Generuje nazwę, gdy nie podano `--name` ani `--autoname`. Jawne `--name` wygrywa. Wartość `false` zachowuje historyczną instancję bezimienną. |
 | `service.query_file` | _(wartość z konfiguracji budowania)_ | Plik zapytań nadpisywany przy przekazaniu zestawu działającej usłudze. Używany wyłącznie jako zapasowy, gdy usługa nie zaraportowała własnego `QUERYFILE` w pliku blokady. Musi być zgodny z argumentem `ExecStart` jednostki systemd - konfiguracja nie zmienia `ExecStart`. |
 | `service.unrestricted` | `false` | Dopuszcza regułę `DO SYSTEM` w planie przyjmowanym kanałem `xqry --reset`. Wartość domyślna odrzuca taki plan w całości (→ [xqry](xqry.md#reguła-do-system-nie-przechodzi-tym-kanałem)). Przy `true` instancja zostawia ostrzeżenie w dzienniku przy każdym starcie, a każdy, kto potrafi otworzyć jej obiekty IPC, wykona polecenie powłoki na jej koncie. Klucz czytany jest przy starcie procesu, więc ustawia go ten sam autorytet, który pisze plik planu usługi; kanału ad hoc nie otwiera w żadnym wypadku. |
@@ -267,7 +269,7 @@ Start, dostarczenie planu, reset i import ad hoc używają wspólnej kontroli ma
 | Błąd środowiska K4: brak źródła `DECLARE`, odmowa dostępu, awaria I/O, nieczytelny licznik lub dowiązanie zamiast pliku wyjścia (`ELOOP`) | `EIO` (`5`); podczas pracy komunikat `FATAL (environment):` | zachowany do ponownego startu po naprawie |
 | Naruszenie niezmiennika silnika, `rdb::fatal()` lub granica `FatalError` | `EXIT_FAILURE` (`1`), komunikat `FATAL:` | opróżniany przez procedurę wyjścia |
 
-Rdzeń przekazuje błędy wykonania przez `Result`. Granica xretractor rozróżnia `Errc::IO` od błędu wewnętrznego i wykonuje odpowiednią procedurę zakończenia; `rdb::fatal()` korzysta z handlera zainstalowanego przez launcher. Jednostka systemd od #475 używa także `ExecStopPost`: po SIGABRT lub OOM kill opróżnia plik planu, ponieważ te zakończenia nie uruchamiają `atexit`. Zwykła awaria I/O pozostawia plan. Ta polityka wymaga aktualnej jednostki i pomocnika `xretractor-stop-post`, a nie samej wymiany binarki. Sprawdza ją `it_service_abort-run`.
+Rdzeń przekazuje błędy wykonania przez `Result`. Granica xretractor rozróżnia `Errc::IO` od błędu wewnętrznego i wykonuje odpowiednią procedurę zakończenia; `rdb::fatal()` korzysta z handlera zainstalowanego przez launcher. Jednostka systemd używa także `ExecStopPost`: po SIGABRT lub OOM kill opróżnia plik planu, ponieważ te zakończenia nie uruchamiają `atexit`. Zwykła awaria I/O pozostawia plan. Ta polityka wymaga aktualnej jednostki i pomocnika `xretractor-stop-post`, a nie samej wymiany binarki. Sprawdza ją `it_service_abort-run`.
 
 Kod `EIO` oznacza kategorię błędu procesu; przyczyny takie jak `EACCES` lub `ENOSPC` są podawane w diagnostyce. Poza jednostką plik `.rql` operatora pozostaje nietknięty. Tryb `-c` nie wykonuje kontroli źródeł deklarowanych, plików magazynu ani licznika i nie opróżnia pliku zapytań, także w jednostce. Odmowa żądania resetu lub ad hoc przed jego przyjęciem wraca do klienta, a działający serwer zachowuje plan.
 

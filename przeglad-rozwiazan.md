@@ -1,2 +1,0 @@
-# Przegląd rozwiązań
-

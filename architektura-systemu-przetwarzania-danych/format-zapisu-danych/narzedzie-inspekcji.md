@@ -36,7 +36,7 @@ Każdy wiersz mapy odpowiada jednemu segmentowi RLE lub segmentowi danych:
 
 | Kolumna | Zawartość |
 | ---- | --------- |
-| `[shadow]` | Dla artefaktu bez retencji: liczba niezapisanych modyfikacji (`N updates`). Dla retencji segmentowej: etykieta segmentu `sN` z liczbą modyfikacji. |
+| `[shadow]` | Dla artefaktu bez retencji: liczba niezapisanych modyfikacji (`N updates`), bez wskazania ich położenia. Dla retencji segmentowej: etykieta segmentu `sN` z liczbą modyfikacji. |
 | `[binary data]` | Zakres indeksów rekordów w pliku binarnym (`begin-end`) lub etykieta segmentu `sN begin-end`. Wiersze z przerwą w transmisji (gap) mają puste pole. |
 | `[meta index]` | Opis segmentu RLE z pliku `.meta`: liczba rekordów i wzorzec null w formie `[====]`. |
 
@@ -85,7 +85,7 @@ $ xtrdb -s pomiar
 ├────────────┼───────────────┼─────────────────────────────────┤
 │            │ 0-100         │ [====] 100 records, no nulls    │
 ├────────────┴───────────────┴─────────────────────────────────┤
-│   DESCRIPTOR  pomiar.desc                               43 B │
+│   DESCRIPTOR  pomiar.desc                               41 B │
 │   INTEGER  ts                                            4 B │
 │   FLOAT  value                                           4 B │
 │   Record size:                                           8 B │
@@ -99,17 +99,18 @@ $ xtrdb -s pomiar
 │   Legend: [====] data  [----] partial null                   │
 │           [~~~~] nullfill  [XXXX] gap                        │
 ├──────────────────────────────────────────────────────────────┤
-│   SHADOW      pomiar.shadow (missing)                    0 B │
+│   SHADOW      pomiar.shadow                              0 B │
+│   Updates: 0                                                 │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-Interpretacja: jeden segment RLE, brak przerw, brak null, plik cienia nieobecny. Plik binarny ma dokładnie 100 × 8 = 800 bajtów.
+Interpretacja: jeden segment RLE, brak przerw, brak null, plik cienia pusty (`Updates: 0`). Plik binarny ma dokładnie 100 × 8 = 800 bajtów.
 
 ---
 
 ## Przykład 2 - artefakt z przerwą w transmisji i modyfikacją
 
-Strumień `czujnik` z trzema polami. Po 50 rekordach nastąpiła przerwa (10 jednostek interwału), następnie napłynęło 30 rekordów z częściowymi brakami w polu `pressure`. Dwa rekordy zostały później zmodyfikowane (plik cienia obecny):
+Strumień `czujnik` z trzema polami. Po 50 rekordach nastąpiła przerwa (10 jednostek interwału), następnie napłynęło 30 rekordów z częściowymi brakami w polu `pressure`. Dwa rekordy z ostatniego segmentu zostały później zmodyfikowane (plik cienia obecny):
 
 ```desc
 {
@@ -130,11 +131,11 @@ $ xtrdb -s czujnik
 ├──────────────────────────────────────────────────────────────┤
 │ [shadow]   │ [binary data] │ [meta index]                    │
 ├────────────┼───────────────┼─────────────────────────────────┤
-│            │ 0-50          │ [====] 50 records, no nulls     │
+│ 1 updates  │ 0-50          │ [====] 50 records, no nulls     │
 │            │               │ [XXXX] 10 records, gap          │
-│ 2 updates  │ 50-80         │ [----] 30 records, some nulls   │
+│ 1 updates  │ 50-80         │ [----] 30 records, some nulls   │
 ├────────────┴───────────────┴─────────────────────────────────┤
-│   DESCRIPTOR  czujnik.desc                              52 B │
+│   DESCRIPTOR  czujnik.desc                              56 B │
 │   INTEGER  ts                                            4 B │
 │   FLOAT  temp                                            4 B │
 │   FLOAT  pressure                                        4 B │
@@ -143,18 +144,18 @@ $ xtrdb -s czujnik
 │   DATA        czujnik                                  960 B │
 │   Records: 80                                                │
 ├──────────────────────────────────────────────────────────────┤
-│   META        czujnik.meta                              60 B │
+│   META        czujnik.meta                              62 B │
 │   Segments: 3   Records: 80                                  │
-│   [===========50===========][XXgap:10XX][-------30---------] │
+│   [==============50===============][gap:][-------30--------] │
 │   Legend: [====] data  [----] partial null                   │
 │           [~~~~] nullfill  [XXXX] gap                        │
 ├──────────────────────────────────────────────────────────────┤
-│   SHADOW      czujnik.shadow                            26 B │
+│   SHADOW      czujnik.shadow                            40 B │
 │   Updates: 2                                                 │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-Interpretacja: plik binarny zawiera 80 rekordów (gap nie zajmuje miejsca w pliku danych), przerwa jest zakodowana wyłącznie w `.meta`. Kolumna `[binary data]` pokazuje pusty zakres dla segmentu gapowego - danych binarnych nie ma. Pole `pressure` w rekordach 50–79 ma wartości null w niektórych polach (`[----]`).
+Interpretacja: plik binarny zawiera 80 rekordów (gap nie zajmuje miejsca w pliku danych), przerwa jest zakodowana wyłącznie w `.meta`. Kolumna `[binary data]` pokazuje pusty zakres dla segmentu gapowego - danych binarnych nie ma. Na pasku META krótki segment ma ucięty podpis (`[gap:]`); długość przerwy podaje kolumna `[meta index]`. Kolumna `[shadow]` nie wskazuje miejsca zmian: gdy mapa ma kilka wierszy, program dzieli liczbę zmian po połowie między pierwszy i ostatni. Miarodajna jest łączna liczba `Updates` w sekcji SHADOW. Pole `pressure` w rekordach 50–79 ma wartości null w niektórych polach (`[----]`).
 
 ---
 
@@ -166,7 +167,7 @@ Strumień `bufor` z retencją cykliczną: maksymalnie 10 segmentów po 100 rekor
 {
   DOUBLE   value
   TYPE     DEFAULT
-  RETENTION 1000 100
+  RETENTION 100 10
 }
 ```
 
@@ -180,9 +181,9 @@ $ xtrdb -s bufor
 ├──────────────────────────────────────────────────────────────┤
 │ [shadow]   │ [binary data] │ [meta index]                    │
 ├────────────┼───────────────┼─────────────────────────────────┤
-│ s0         │ s0 0-100      │ [====] 100 records, no nulls    │
-│ s1         │ s1 100-200    │ [====] 100 records, no nulls    │
-│ s2         │ s2 200-280    │ [====] 80 records, no nulls     │
+│ s0         │ s0 0-100      │ [====] 280 records, no nulls    │
+│ s1         │ s1 100-200    │                                 │
+│ s2         │ s2 200-280    │                                 │
 ├────────────┴───────────────┴─────────────────────────────────┤
 │   DESCRIPTOR  bufor.desc                                48 B │
 │   DOUBLE  value                                          8 B │
@@ -205,7 +206,7 @@ $ xtrdb -s bufor
 ├──────────────────────────────────────────────────────────────┤
 │   META        bufor.meta                                26 B │
 │   Segments: 1   Records: 280                                 │
-│   [=========================280===========================]  │
+│   [==========================280===========================] │
 │   Legend: [====] data  [----] partial null                   │
 │           [~~~~] nullfill  [XXXX] gap                        │
 ├──────────────────────────────────────────────────────────────┤
@@ -213,4 +214,4 @@ $ xtrdb -s bufor
 └──────────────────────────────────────────────────────────────┘
 ```
 
-Interpretacja: kolumna `[binary data]` pokazuje każdy segment z etykietą `sN` i zakresem indeksów globalnych. Sekcja DATA TOTAL zawiera pełne zestawienie: `src=0` (brak rekordów poza segmentami), `seg=280` (wszystkie rekordy w segmentach). Przy wypełnieniu bufora (10 segmentów × 100 = 1000 rekordów) najstarszy segment zostanie usunięty, a nowy dopisany.
+Interpretacja: kolumna `[binary data]` pokazuje każdy segment z etykietą `sN` i zakresem indeksów globalnych. Kolumna `[meta index]` ma tylko jeden wpis, bo indeks RLE jest wspólny dla wszystkich segmentów, a 280 rekordów ma ten sam wzorzec null. Napis `(missing)` w sekcji SHADOW jest tu prawidłowy: przy retencji każdy segment ma własny plik cienia (`bufor_segment_0.shadow` i kolejne), a plik `bufor.shadow` nie powstaje. Sekcja DATA TOTAL zawiera pełne zestawienie: `src=0` (brak rekordów poza segmentami), `seg=280` (wszystkie rekordy w segmentach). Przy wypełnieniu bufora (10 segmentów × 100 = 1000 rekordów) najstarszy segment zostanie usunięty, a nowy dopisany.

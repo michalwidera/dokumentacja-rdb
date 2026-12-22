@@ -16,27 +16,28 @@ Tak wywołany proces przetwarzania zapytań zakończy swoją pracę po 10 cyklac
 
 ```
 $ ls -al
-total 32
-drwxr-xr-x  2 michal michal 4096 Oct  4 18:01 .
-drwxr-xr-x 10 michal michal 4096 Oct  4 17:59 ..
--rw-r--r--  1 michal michal   51 Oct  4 18:01 core0.desc
--rw-r--r--  1 michal michal   43 Oct  4 18:01 core1.desc
--rw-r--r--  1 michal michal   27 Oct  4 17:59 datafile1.txt
--rw-r--r--  1 michal michal  180 Oct  4 18:00 query.rql
--rw-r--r--  1 michal michal   72 Oct  4 18:01 str1
--rw-r--r--  1 michal michal   34 Oct  4 18:01 str1.desc
+total 36
+drwxr-xr-x 2 michal michal 4096 Dec 22 21:44 .
+drwxr-xr-x 6 michal michal 4096 Dec 22 21:44 ..
+-rw-r--r-- 1 michal michal   51 Dec 22 21:44 core0.desc
+-rw-r--r-- 1 michal michal   43 Dec 22 21:44 core1.desc
+-rw-r--r-- 1 michal michal   27 Dec 22 21:44 datafile1.txt
+-rw-r--r-- 1 michal michal  185 Dec 22 21:44 query.rql
+-rw-r--r-- 1 michal michal   64 Dec 22 21:44 str1
+-rw-r--r-- 1 michal michal   34 Dec 22 21:44 str1.desc
+-rw-r--r-- 1 michal michal   26 Dec 22 21:44 str1.meta
+-rw-r--r-- 1 michal michal    0 Dec 22 21:44 str1.shadow
 ```
 
-Jak widać powstały trzy pliki .desc i jeden plik z artefaktami. Jeśli zajrzymy do pliku str1 to zobaczymy bardzo skromną zawartość:
+Jak widać powstały trzy pliki `.desc` i plik `str1` z artefaktem, a obok niego indeks `str1.meta` i pusty plik cienia `str1.shadow`. Artefakt ma 64 bajty, czyli 8 rekordów po 8 bajtów. Jest ich mniej niż 10, bo `-m` liczy obroty pętli, a nie rekordy: pierwszy obrót zajmuje krok zerowy, a o kolejny slot opóźnia wynik `tail=1`, widoczne w planie na Rys. 29. Jeśli zajrzymy do pliku str1 to zobaczymy bardzo skromną zawartość:
 
 ```
 $ hexdump str1
-0000000 0014 0000 0015 0000 0015 0000 0016 0000
-0000010 0016 0000 0017 0000 0017 0000 0018 0000
-0000020 0018 0000 0019 0000 0019 0000 001a 0000
+0000000 0014 0000 0019 0000 0015 0000 001a 0000
+0000010 0016 0000 0016 0000 0017 0000 0017 0000
+0000020 0018 0000 001f 0000 0019 0000 0020 0000
 0000030 001a 0000 001b 0000 001b 0000 001c 0000
-0000040 001c 0000 001d 0000
-0000048
+0000040
 ```
 
 Wraz z plikiem artefaktu powstają pliki metadanych. Ich zawartość informuje o strukturze pliku.
@@ -88,7 +89,7 @@ ok
         INTEGER str1_1
 }
 .list 1
-{ str1_0:20 str1_1:21 }
+{ str1_0:20 str1_1:25 }
 .quit
 ```
 
@@ -102,15 +103,15 @@ Bardzo użyteczną funkcją w tym narzędziu jest funkcja `list` oraz `rlist`. L
 
 ```
 .list 4
-{ str1_0:20 str1_1:21 }
-{ str1_0:21 str1_1:22 }
-{ str1_0:22 str1_1:23 }
-{ str1_0:23 str1_1:24 }
+{ str1_0:20 str1_1:25 }
+{ str1_0:21 str1_1:26 }
+{ str1_0:22 str1_1:22 }
+{ str1_0:23 str1_1:23 }
 .rlist 4
-{ str1_0:28 str1_1:29 }
 { str1_0:27 str1_1:28 }
 { str1_0:26 str1_1:27 }
-{ str1_0:25 str1_1:26 }
+{ str1_0:25 str1_1:32 }
+{ str1_0:24 str1_1:31 }
 ```
 
 Zachęcam do eksperymentów i przejrzenia źródeł tego narzędzia. Jest to jeden z mniej skomplikowanych a bardzo użytecznych elementów systemu RetractorDB.
@@ -123,7 +124,10 @@ Każdy artefakt ma skojarzony plik indeksu `.meta` opisany szczegółowo w rozdz
 .open str1
 ok
 .meta
-record 0: count=9 gap=false nullBitset=00
+meta: str1.meta
+interval: 1/1  total records: 8
+[0] [str1_0:ok str1_1:ok] runs:8
+1 segment(s)
 ```
 
-Wpis `gap=false` oznacza brak przerwy w danych, `nullBitset` informuje które pola zawierają wartości null (po jednym bicie na pole). Dane bez żadnych braków tworzą jeden wpis `count=N` gdzie N to łączna liczba rekordów.
+Każdy wiersz z numerem w nawiasie to jeden segment indeksu. Segment danych podaje dla każdego pola `ok` albo `null`, a `runs` to liczba kolejnych rekordów o tym samym wzorcu. Przerwa w transmisji ma postać `gap (duration:N)`. Dane bez żadnych braków tworzą jeden segment, w którym `runs` jest równe łącznej liczbie rekordów. Wartość `interval: 1/1` nie jest interwałem strumienia: plik `.meta` go nie przechowuje, więc `xtrdb` wypisuje wartość domyślną.

@@ -16,7 +16,7 @@ Pole `TYPE` w deskryptorze (lub dyrektywa `STORAGE` w RQL) wybiera implementacj�
 | `DIRECT`             | `groupFile<posixBinaryFile>`           | Zapis bezpośredni bez cienia, z retencją                          |
 | `POSIX`              | `posixBinaryFile`                      | Surowy zapis POSIX bez cienia                                     |
 | `POSIXSHD`           | `posixBinaryFileWithShadow`            | POSIX z plikiem cienia                                            |
-| `MEMORY`             | `memoryFile`                           | Składowanie wyłącznie w RAM (efemerydy)                           |
+| `MEMORY`             | `memoryFile`                           | Składowanie wyłącznie w RAM (wyniki `SELECT` i substraty)         |
 | `GENERIC`            | `genericBinaryFile`                    | Ogólny akcesor binarny                                            |
 | `BINFILE`            | `binaryDeviceRO`                       | Zwykły plik binarny danych wejściowych, `DECLARE ... BINFILE` (tylko odczyt) |
 | `DEVICE`             | `binaryDeviceRO`                       | Urządzenie znakowe albo FIFO, `DECLARE ... DEVICE` (tylko odczyt) |

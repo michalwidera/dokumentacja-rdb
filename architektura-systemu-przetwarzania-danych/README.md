@@ -42,7 +42,7 @@ Rozdział zbudowany jest warstwowo - od widoku ogólnego do szczegółów implem
 
 - **[Analiza artefaktów](analiza-artefaktow.md)**
 
-  Narzędzie `xtrdb` - interaktywny inspektor plików binarnych wzorowany na stylu dbase. Polecenia `.open`, `.desc`, `.list`, `.rlist` i `.meta` pozwalają przeglądać zawartość artefaktów bez znajomości formatu binarnego. Narzędzie służy też do weryfikacji deterministyczności: te same dane wejściowe powinny zawsze dawać identyczne wyniki.
+  Narzędzie `xtrdb` - interaktywny inspektor plików binarnych wzorowany na stylu dbase. Polecenia `open`, `desc`, `list`, `rlist` i `meta` pozwalają przeglądać zawartość artefaktów bez znajomości formatu binarnego. Narzędzie służy też do weryfikacji deterministyczności: te same dane wejściowe powinny zawsze dawać identyczne wyniki.
 
 </div>
 

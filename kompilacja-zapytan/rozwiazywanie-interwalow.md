@@ -91,7 +91,7 @@ SELECT ... STREAM c FROM a @ (step, window)
 
 \\[\Delta_c = \frac{\Delta_a \cdot \text{step}}{F_{a}}\\]
 
-AGSE (Algorytm Generowania Serii Epizodów) generuje okna przesuwne. `F_a` oznacza liczbę płaskich wartości w rekordzie źródła, wyznaczoną przez `descriptorStorage().flatElementCount()`. Krok jest liczony po tych wartościach, więc interwał wynikowy zależy od kroku i szerokości rekordu wejściowego. Rozmiar okna wyjściowego określa liczbę wartości w oknie.
+AGSE (Agregacja i Serializacja) generuje okna przesuwne. `F_a` oznacza liczbę płaskich wartości w rekordzie źródła, wyznaczoną przez `descriptorStorage().flatElementCount()`. Krok jest liczony po tych wartościach, więc interwał wynikowy zależy od kroku i szerokości rekordu wejściowego. Rozmiar okna wyjściowego określa liczbę wartości w oknie.
 
 ### Operatory de-hash (STREAM\_DEHASH\_DIV, STREAM\_DEHASH\_MOD)
 

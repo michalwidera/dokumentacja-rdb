@@ -19,7 +19,7 @@ Pojedyncze porównanie ma dwa operandy skalarne. Łańcuchy takie jak `0 < pomia
 RULE zakres ON pomiary WHEN 0 < pomiary[0] AND pomiary[0] < 10 DO DUMP -1 TO 0
 ```
 
-Odrzucanie łańcuchów obowiązuje od poprawki #555. Starszy parser przyjmował je i używał wyniku porównania jako operandu kolejnego porównania; nie sprawdzał w ten sposób zakresu.
+**Zgodność wstecz:** wydania przed 0.1.12 przyjmowały łańcuchy i używały wyniku porównania jako operandu kolejnego porównania, więc nie sprawdzały zakresu. Taki warunek w starym planie trzeba zapisać jako dwa porównania.
 
 ## Spójniki logiczne
 
@@ -31,7 +31,7 @@ Odrzucanie łańcuchów obowiązuje od poprawki #555. Starszy parser przyjmował
 
 Priorytety w `WHEN`, od najwyższego do najniższego, to: arytmetyka, porównanie, `NOT`, `AND`, `OR`. `NOT pomiary[0] < 0` neguje wynik całego porównania `pomiary[0] < 0`; dla wartości obecnej warunek jest prawdziwy, gdy pole jest nieujemne. W `NOT pomiary[0] < 0 AND pomiary[0] > 5` negacja dotyczy pierwszego porównania, a oba warunki łączy `AND`. `AND` wiąże mocniej niż `OR`.
 
-Od poprawki #555 `NOT` należy wyłącznie do warunku `WHEN`. Nie można używać go jako operatora pola w `SELECT` ani wewnątrz arytmetyki, np. `pomiary[0] + NOT pomiary[0]`. Wcześniej `NOT pomiary[0] < 0` negowało samo pole, a dopiero potem porównywało wynik z zerem, przez co warunek nigdy nie był prawdziwy.
+`NOT` należy wyłącznie do warunku `WHEN`. Nie można używać go jako operatora pola w `SELECT` ani wewnątrz arytmetyki, np. `pomiary[0] + NOT pomiary[0]`. **Zgodność wstecz:** w wydaniach przed 0.1.12 `NOT pomiary[0] < 0` negowało samo pole, a dopiero potem porównywało wynik z zerem, przez co warunek nigdy nie był prawdziwy.
 
 Gramatyka nie obsługuje nawiasów grupujących warunki logiczne ani porównania. Nawiasy mogą grupować wyrażenia arytmetyczne po obu stronach porównania, np. `(pomiary[0]+1) < 10`. Złożone warunki należy zapisywać z uwzględnieniem powyższych priorytetów.
 

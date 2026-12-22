@@ -23,8 +23,8 @@ Allowed options:
   -d [ --dir ]                   list of queries
   -v [ --vars ]                  list plan variables (VAR) with their current
                                  values
-  -H [ --horizon ]               show the time left to the time horizon of the plan
-                                 and the stream that sets it
+  -H [ --horizon ]               show the time left to the time horizon of the
+                                 plan and the stream that sets it
   -y [ --yaml ]                  yaml output format for --dir, --detail, --vars
                                  and --bus
   -j [ --jsonl ]                 versioned JSON Lines API output
@@ -34,14 +34,18 @@ Allowed options:
   -f [ --influxdb ]              influxDB output mode
   -p [ --gnuplot ] arg           x,y - gnuplot output mode
   -z [ --gnuplot-rtl ]           gnuplot output: newest samples on the right
+                                 (right-to-left scroll)
   -o [ --gnuplot-ohlc ]          gnuplot output: row = open, high, low, close,
                                  then the samples of that candle
   -e [ --config ] arg            config file (TOML); overrides search
   -h [ --help ]                  produce help message
   -c [ --needctrlc ]             force ctl+c for stop this tool
   -w [ --wait-server ]           poll until xretractor server is available
-  -x [ --server ] arg            target xretractor instance name
-  -b [ --bus ]                   list live xretractor instances and their streams
+                                 before executing command
+  -x [ --server ] arg            target xretractor instance name (default:
+                                 resolved from the bus)
+  -b [ --bus ]                   list live xretractor instances and their
+                                 streams
 ```
 
 ## Wybór instancji
@@ -204,7 +208,7 @@ Diagnostykę i kod zakończenia tej ścieżki sprawdza test integracyjny `it_sel
 | `-r` / `--raw` | Domyślny tekst bez dekoracji. |
 | `-g` / `--graphite` | Wiersze zgodne z Graphite. |
 | `-f` / `--influxdb` | Line protocol InfluxDB. |
-| `-p` / `--gnuplot x,y` | Dane i polecenia do bezpośredniego zasilenia gnuplot. |
+| `-p` / `--gnuplot x,y` albo `x,ymin,ymax` | Dane i polecenia do bezpośredniego zasilenia gnuplot. `x` to liczba próbek w oknie. Oś Y obejmuje zakres od 0 do `y` albo od `ymin` do `ymax`. Wymagane są `x > 0` i `ymin < ymax`. |
 | `-z` / `--gnuplot-rtl` | Modyfikator gnuplot umieszczający najnowsze próbki po prawej. |
 | `-o` / `--gnuplot-ohlc` | Modyfikator gnuplot rysujący wykres świecowy: rekord to otwarcie, maksimum, minimum, zamknięcie i dalej próbki tej świecy. |
 

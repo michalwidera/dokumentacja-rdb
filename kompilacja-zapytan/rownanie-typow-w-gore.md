@@ -33,7 +33,7 @@ SELECT core0[_] * core1[_] STREAM scaled FROM core0 + core1
 
 Typ, długość i krotność pola wyznacza **jeden przebieg kompilatora** - `compiler::inferFieldShapes()` - który wykonuje program pola w odwrotnej notacji polskiej na stosie *typów*, dokładnie tak, jak `expressionEvaluator` wykonuje go na stosie *wartości*. Przebieg stoi po rozwiązaniu odwołań do pól i agregatów okiennych, a **przed** upraszczaniem wyrażeń, więc deskryptor nie zależy od żadnego przełącznika optymalizacji.
 
-Do września 2026 na to samo pytanie odpowiadały cztery reguły lokalne, z których żadna nie widziała całego wyrażenia. Parser zaczynał od `INTEGER` i rozpoznawał `FLOAT` albo `DOUBLE` tylko wtedy, gdy rzutowanie było **ostatnim** tokenem programu; osobny przebieg wnioskował `STRING`; typ redukcji okiennej ustalał się jeszcze gdzie indziej. Stąd brały się trzy wyniki niezgodne z wartością, którą silnik do pola zapisywał: `SELECT source[0]` nad polem `DOUBLE` dawało `INTEGER`, `to_float('2.5') * 2` dawało `INTEGER`, a `to_integer(AVG(x : 10)) + 1` wracało do `RATIONAL`.
+Typ pola odpowiada więc wartości, którą silnik do niego zapisuje: `SELECT source[0]` nad polem `DOUBLE` daje `DOUBLE`, `to_float('2.5') * 2` daje `FLOAT`, a `to_integer(AVG(x : 10)) + 1` daje `INTEGER`.
 
 ## Reguły kontraktu
 

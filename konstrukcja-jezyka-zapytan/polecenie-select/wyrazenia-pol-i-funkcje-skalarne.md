@@ -19,7 +19,9 @@ DECLARE v INTEGER, w INTEGER STREAM source, 1 TEXTFILE 'source.txt'
 SELECT v-w+1, v/w*2 STREAM precedence FROM source
 ```
 
-Dla wiersza wejściowego `12 3` wynik to `10, 8`. Równe priorytety w obu parach obowiązują od poprawki #554. Wcześniej `+` wiązał mocniej niż `-`, a `*` mocniej niż `/`: powyższe pola dawały `8, 2`. Jeśli zamierzone jest dawne grupowanie, trzeba zapisać je jawnie: `v-(w+1)` i `v/(w*2)`.
+Dla wiersza wejściowego `12 3` wynik to `10, 8`.
+
+**Zgodność wstecz:** w wydaniach przed 0.1.12 `+` wiązał mocniej niż `-`, a `*` mocniej niż `/`: powyższe pola dawały `8, 2`. Jeśli stary plan ma zachować tamto grupowanie, trzeba zapisać je jawnie: `v-(w+1)` i `v/(w*2)`.
 
 Przykłady potęgowania:
 
@@ -47,8 +49,6 @@ Kontrolę przepełnienia obu typów sprawdzają przypadki `int_overflow_returns_
 > **⚠️ Ostrzeżenie** Po przeplocie `A#B` nie wolno odwoływać się do jego składowych przez `A[0]`, `A.pole`, `A[_]` ani `A.*`. Przeplot ma jeden wspólny schemat; należy użyć nazwy strumienia wynikowego albo odzyskać składową operatorem `&` lub `%`. Szczegóły opisuje rozdział [Aliasowanie](../../kompilacja-zapytan/aliasowanie.md).
 
 ## Operatory jednoargumentowe
-
-Obsługa opisana w tej sekcji wymaga wersji silnika zawierającej poprawkę [#328](https://github.com/michalwidera/retractordb/issues/328).
 
 Operatory `+`, `-` i `~` można stosować do pola, wyniku funkcji albo wyrażenia w nawiasach. Każdy element listy `SELECT` nadal tworzy jedno pole wynikowe, a operand w warunku `RULE` pozostaje częścią tego warunku.
 

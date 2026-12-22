@@ -4,7 +4,7 @@ Rozdział zbiera wnioski z wszystkich części dokumentacji formatu zapisu danyc
 
 ## Zestaw plików i typy akcesorów
 
-Każdy artefakt lub substrat składa się z maksymalnie pięciu plików - plik danych binarnych, deskryptor `.desc`, indeks `.meta`, plik cienia danych `.shadow` i plik cienia indeksu `.meta.shadow`. Dwa ostatnie tworzą parę: cień danych zachowuje oryginalną zarejestrowaną treść, a cień indeksu - odpowiadające jej wzorce null, dzięki czemu korekta rekordu nie rozspójnia danych z metadanymi. Pole `TYPE` w deskryptorze wybiera implementację `FileInterface`: `DEFAULT` (dane + cień + retencja), `MEMORY` (wyłącznie RAM, efemerydy), `BINFILE` / `TEXTSOURCE` / `DEVICE` (zewnętrzne źródła tylko do odczytu) i warianty pośrednie. Wybór akcesora następuje raz przy inicjalizacji `storage` - logika zapytań RQL nie zna szczegółów składowania.
+Każdy artefakt lub substrat składa się z maksymalnie pięciu plików - plik danych binarnych, deskryptor `.desc`, indeks `.meta`, plik cienia danych `.shadow` i plik cienia indeksu `.meta.shadow`. Dwa ostatnie tworzą parę: cień danych zachowuje oryginalną zarejestrowaną treść, a cień indeksu - odpowiadające jej wzorce null, dzięki czemu korekta rekordu nie rozspójnia danych z metadanymi. Pole `TYPE` w deskryptorze wybiera implementację `FileInterface`: `DEFAULT` (dane + cień + retencja), `MEMORY` (wyłącznie RAM; wyniki `SELECT` i substraty), `BINFILE` / `TEXTSOURCE` / `DEVICE` (zewnętrzne źródła tylko do odczytu) i warianty pośrednie. Wybór akcesora następuje raz przy inicjalizacji `storage` - logika zapytań RQL nie zna szczegółów składowania.
 
 ## Pliki artefaktu
 
@@ -20,7 +20,7 @@ Każdy artefakt lub substrat składa się z maksymalnie pięciu plików - plik d
 
 ## Mechanizm rotacji
 
-Dyrektywa `ROTATION 'rdb_counter'` włącza tryb zachowania historii sesji. `PersistentCounter` przechowuje monotonicznie rosnący numer sesji `N`. Rotacja jest procesem rozłożonym w czasie: przy **starcie** sesji N funkcja `detectStartupState()` wykrywa niezgodność (plik danych pusty, `.meta` niepusty) i przemianowuje `.meta` na `.meta.oldN`; przy **zamknięciu** sesji destruktor `posixBinaryFile` przemianowuje plik danych na `.oldN` i plik cienia na `.shadow.oldN`. Konsekwencją tej kolejności jest przesunięcie o 1: `.meta.oldN` zawiera metadane sesji `N−1`, a `.oldN` - dane sesji `N`. Bez dyrektywy `ROTATION` pliki artefaktów są usuwane przy każdym starcie.
+Dyrektywa `ROTATION 'rdb_counter'` włącza tryb zachowania historii sesji. `PersistentCounter` przechowuje monotonicznie rosnący numer sesji `N` i już przy starcie rezerwuje następny. Archiwizacja następuje przy **zamknięciu** sesji: destruktor `storage` przemianowuje indeks `.meta` i jego cień, a potem destruktor akcesora - plik danych i jego cień. Wszystkie pliki sesji `N` dostają ten sam przyrostek `.oldN`. Przy **starcie** `detectStartupState()` niczego nie archiwizuje; zeruje tylko osierocony indeks, który pozostał przy pustym pliku danych. Szczegóły opisuje [Mechanizm rotacji plików](rotacja.md). Bez dyrektywy `ROTATION` pliki artefaktów są usuwane przy każdym starcie.
 
 ## Narzędzie inspekcji `xtrdb -s`
 
@@ -38,4 +38,4 @@ Polecenie `xtrdb -s <ścieżka>` jest jedynym narzędziem do inspekcji stanu sk�
 | Korekta danych historycznych | destruktywna | niedestruktywna - `.shadow` |
 | Przywrócenie oryginału po korekcie | niemożliwe | tak - usunięcie `.shadow` |
 | Wielokrotność strategii składowania | brak | tak - pole `TYPE` w deskryptorze |
-| Koszt przy danych bez przerw i null | - | minimalny: `.meta` ≈ 17 B nagłówek + 1 wpis RLE |
+| Koszt przy danych bez przerw i null | - | minimalny: `.meta` ma 26 B - 8 B nagłówka i jeden wpis RLE (18 B do 8 pól) |

@@ -140,4 +140,4 @@ The compiler uses an ANTLR4-based parser. Query compilation involves symbol expa
 
 ## Mathematical Foundations
 
-The algebra underlying RQL is built on **Beatty sequences** and the **Fraenkel theorem** (non-homogeneous Beatty sequences). The sliding window mechanism (AGSE - Algorytm Generowania Serii Epizodów) is the core execution primitive. This theory is documented in [podstawy-matematyczne/](podstawy-matematyczne/).
+The algebra underlying RQL is built on **Beatty sequences** and the **Fraenkel theorem** (non-homogeneous Beatty sequences). The sliding window mechanism (AGSE - Agregacja i Serializacja) is the core execution primitive. This theory is documented in [podstawy-matematyczne/](podstawy-matematyczne/).

@@ -100,9 +100,9 @@ Proces xretractor rozpocznie przetwarzanie danych. Należy w tym momencie urucho
 $ xqry -d
 name | duration | size | count | location  | cap
 -----+----------+------+-------+-----------+----
-str1 | 1        | 48   | 24    |           | 0
-A    | 1        | -1   | 3     | data1.txt | 1
-B    | 2        | -1   | 2     | data2.txt | 1
+A    | 1        | -1   | 7     | data1.txt | 4
+B    | 2        | -1   | 4     | data2.txt | 3
+str1 | 1        | 10   | 5     |           | 0
 ```
 
 W postaci tabelarycznej wyświetli się co w danym systemie się przetwarza. Ile bajtów już napłynęło, z jakich plików dane są czytane. Ile danych zostało już przetworzonych. Oczekując bardziej opisowej formy możemy wydać następujące polecenie:
@@ -112,18 +112,18 @@ $ xqry -d -y
 ---
 apiVersion: xqry/v1
 streams:
-  - name: str1
-    delta: 1
-    size: 214
-    count: 107
   - name: A
     delta: 1
-    count: 86
+    count: 7
     location: data1.txt
   - name: B
     delta: 2
-    count: 43
+    count: 4
     location: data2.txt
+  - name: str1
+    delta: 1
+    size: 10
+    count: 5
 ```
 
 Udzielona odpowiedź jest w formie yaml.
@@ -142,10 +142,10 @@ Jeśli zajrzymy ponownie do stanu systemu, zobaczymy następujący obraz:
 $ xqry -d
 name | duration | size | count | location  | cap
 -----+----------+------+-------+-----------+----
-str2 | 2/3      | 10   | 10    |           | 0
-A    | 1        | -1   | 23    | data1.txt | 1
-str1 | 1        | 312  | 156   |           | 0
-B    | 2        | -1   | 12    | data2.txt | 1
+A    | 1        | -1   | 15    | data1.txt | 4
+B    | 2        | -1   | 8     | data2.txt | 4
+str2 | 2/3      | 11   | 11    |           | 0
+str1 | 1        | 26   | 13    |           | 0
 ```
 
 Lub tak:
@@ -155,22 +155,22 @@ $ xqry -d -y
 ---
 apiVersion: xqry/v1
 streams:
-  - name: str2
-    delta: 2/3
-    size: 7
-    count: 7
   - name: A
     delta: 1
-    count: 16
+    count: 15
     location: data1.txt
-  - name: str1
-    delta: 1
-    size: 298
-    count: 149
   - name: B
     delta: 2
     count: 8
     location: data2.txt
+  - name: str2
+    delta: 2/3
+    size: 11
+    count: 11
+  - name: str1
+    delta: 1
+    size: 26
+    count: 13
 ```
 
 Przyglądając się dokładniej zapytaniom za pomocą polecenia xqry zobaczymy następującą odpowiedź systemu dla zapytania str1:
@@ -205,6 +205,6 @@ fields:
     type: BYTE
 ```
 
-Jak widać dodatkowe zapytanie str2 zostało poprawnie złączone z istniejącym planem realizacji zapytania. Widać też że zebranych danych jest o wiele mniej w porównaniu z str1.
+Jak widać dodatkowe zapytanie str2 zostało poprawnie złączone z istniejącym planem realizacji zapytania. Widać też, że `str2` ma mniej rekordów niż `str1` (11 wobec 13), choć jego interwał jest krótszy (2/3 s wobec 1 s). Zaczął się bowiem dopiero po dołączeniu do działającego planu.
 
 > **_NOTE:_** Opisana funkcjonalność ma pokrycie w teście: `issue6_adhoc` opisanym w załączniku pt. [Testy Integracyjne](../zalaczniki/testy-integracyjne.md).
