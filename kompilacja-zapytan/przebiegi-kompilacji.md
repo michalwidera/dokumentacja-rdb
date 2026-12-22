@@ -44,7 +44,7 @@ Kolejność przebiegów i kontroli definiuje funkcja `compiler::compile()`:
 - `validateSubstratNameUniqueness` - pierwsza kontrola nazw przed sortowaniem
 - `expandSchemaWildcards` - rozwinięcie `*` oraz `[_]`
 - `resolveStreamIntervals` - interwały strumieni, wykrywanie pętli
-- `factorMatchedHashTimeMoves` - wyniesienie wspólnego przesunięcia przed przeplot
+- `factorMatchedHashTimeMoves` - uproszczenie przesunięć w przeplocie
 - `deduplicateSubstrats` - eliminacja powtórzonych substratów
 - `validateSubstratNameUniqueness` - jednoznaczność nazw substratów
 - `resolveFieldReferences` - odwołania do pól jako indeksy płaskie
@@ -65,7 +65,7 @@ Kolejność przebiegów i kontroli definiuje funkcja `compiler::compile()`:
 
 </div>
 
-Etapy `factorMatchedHashTimeMoves`, `deduplicateSubstrats`, `simplifyFieldExpressions` i `shareEquivalentSelectComputations` są optymalizacjami, które przełączniki `RDB_OPT_*` mogą wyłączyć. Wyłączenie nie zmienia wartości wyniku; może najwyżej wydłużyć ogon startowy (patrz `factorMatchedHashTimeMoves`). Pozostałe etapy wykonują się zawsze.
+Etapy `factorMatchedHashTimeMoves`, `deduplicateSubstrats`, `simplifyFieldExpressions` i `shareEquivalentSelectComputations` są optymalizacjami, które przełączniki `RDB_OPT_*` mogą wyłączyć. Wyłączenie nie zmienia wartości wyniku. Przy porównywaniu planów zestawiaj rekordy o tym samym indeksie logicznym. Pozostałe etapy wykonują się zawsze.
 
 #### checkFunctionCalls
 
@@ -103,7 +103,7 @@ Wyznacza interwał czasowy (delta) każdego strumienia na podstawie operatorów 
 
 Upraszcza przesunięcia w wyrażeniach z przeplotem. Wpływ tego przebiegu na wydruk planu opisuje rozdział [Substraty](substraty.md).
 
-Kompilator pomija ten przebieg w całym planie, jeśli zadeklarowano choć jedną zmienną `VAR`. Krótszy ogon przesuwa slot emisji, więc wyrażenie `?VAR` może odczytać inną wartość zatwierdzoną na końcu poprzedniego slotu. Zmienić może się też slot wykonania `DO SET`. Strażnik działa nawet bez `DO SET` w pliku planu, ponieważ taką regułę można dołączyć ad hoc. Przypadki z `VAR` i bez niej obejmuje `it_issue626_r1_var_guard`.
+Kompilator pomija ten przebieg w całym planie, jeśli zadeklarowano choć jedną zmienną `VAR`. Uproszczenie może zmienić slot, w którym strumień emituje rekord, a wtedy wyrażenie `?VAR` może odczytać inną wartość zatwierdzoną na końcu poprzedniego slotu. Zmienić może się też slot wykonania `DO SET`. Strażnik działa nawet bez `DO SET` w pliku planu, ponieważ taką regułę można dołączyć ad hoc. Przypadki z `VAR` i bez niej obejmuje `it_issue626_r1_var_guard`.
 
 #### deduplicateSubstrats
 
@@ -167,7 +167,7 @@ Jeżeli ogon przekracza `INT_MAX`, kompilator odrzuca plan przed zapisaniem wart
 
 #### computeRequiredCapacities
 
-Oblicza wymagane pojemności buforów dla każdego strumienia na podstawie odległości między czołem producenta a indeksem czytanym przez konsumenta. Dla przesunięcia `>N` odległość wsteczna wynosi `W_out-W_src+N`, więc podstawowa pojemność to `W_out-W_src+N+1`. Jeśli źródłem jest deklaracja, dochodzą dwa rekordy wyprzedzenia: rekord uzbrojony przy otwarciu storage i zerowy prefetch. Wynik jest ograniczany od dołu do jednego rekordu. Pojemność historii jest wymaganiem wykonawczym, a nie prefiksem wyniku.
+Oblicza wymagane pojemności buforów dla każdego strumienia na podstawie odległości między czołem producenta a indeksem czytanym przez konsumenta. Dla przesunięcia `>N` uwzględnia przy tym `N` oraz ogony obu strumieni. Jeśli źródłem jest deklaracja, dochodzą dwa rekordy wyprzedzenia: rekord uzbrojony przy otwarciu storage i zerowy prefetch. Wynik jest ograniczany od dołu do jednego rekordu. Pojemność historii jest wymaganiem wykonawczym, a nie prefiksem wyniku.
 
 Agregat okna rekordowego wymaga zachowania co najmniej W kolejnych rekordów wskazanego źródła. Pojemność uwzględnia także jego początek logiczny, ogon i różnicę interwałów tak samo jak pozostałe odczyty historii; nie jest dobierana wyłącznie jako lokalne `W`.
 

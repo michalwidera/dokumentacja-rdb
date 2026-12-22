@@ -122,7 +122,7 @@ Sam `AGREGATOR(wartość_rekordu : szerokość)` jest operandem zwykłego wyraż
 SELECT 2*MIN(a : 5)+1, null2zero(AVG(a+b : 5))-10 STREAM transformed FROM src
 ```
 
-Nie wolno jedynie zagnieżdżać agregatu okna w argumencie innego agregatu okna. `szerokość` jest dodatnią liczbą rekordów. Dla rekordu wynikowego o indeksie logicznym `n` agregat oblicza `wartość_rekordu` osobno na rekordach źródła od `n-(szerokość-1)` do `n`, a następnie redukuje dokładnie te wartości. Okno jest stemplowane końcem i przesuwa się o jeden rekord. Interwał wyniku pozostaje równy interwałowi źródła, początek logiczny przesuwa się o `szerokość-1`, a ogon startowy jest dziedziczony ze źródła.
+Nie wolno jedynie zagnieżdżać agregatu okna w argumencie innego agregatu okna. `szerokość` jest dodatnią liczbą rekordów. Dla rekordu wynikowego o indeksie logicznym `n` agregat oblicza `wartość_rekordu` osobno na rekordach źródła od `n-(szerokość-1)` do `n`, a następnie redukuje dokładnie te wartości. Okno jest stemplowane końcem i przesuwa się o jeden rekord. Interwał wyniku pozostaje równy interwałowi źródła, a pierwszy rekord wyniku pojawia się dopiero po zebraniu pełnego okna.
 
 ```rql
 DECLARE a INTEGER, b INTEGER STREAM src, 1 TEXTFILE 'data.txt'

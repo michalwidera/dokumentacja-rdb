@@ -158,20 +158,6 @@ Hash(A,B): ['a', 1, 2, 'b', 3, 4, 'c', 5, 6, 'd'] deltaHash: 1/3
 Mod(Hash): ['a', 'b', 'c', 'd', 'e', 'f'] deltaMod: 1
 ```
 
-**Kiedy dostępny jest pierwszy rekord?**
-
-Skrypty wyznaczają wartości i interwały. W planie rekord o indeksie \\(n\\) jest dostępny w chwili \\((n+1+W)\Delta\\), gdzie \\(\Delta\\) jest interwałem wyniku, a \\(W\\) jego [ogonem startowym](ogony-i-obserwowalnosc-operatorow.md#ogony-operatorów-fazowych) wyrażonym w slotach tego wyniku. Przyjmijmy, że oba źródła zaczynają się od indeksu 0 i mają zerowe ogony.
-
-W każdym z trzech przypadków `Div` odtwarza interwał A, a `Mod` interwał B. Ostatnie dwie kolumny podają chwile, w których otrzymujemy pierwszy rekord każdej składowej.
-
-| Interwały A i B [s] | Interwał C [s] | Ogony C, `Div`, `Mod` | Pierwszy wynik `Div` [s] | Pierwszy wynik `Mod` [s] |
-|---|---|---|---|---|
-| 1/2, 1/2 | 1/4 | 1, 1, 0 | 1 | 1/2 |
-| 1/2, 1 | 1/3 | 2, 2, 0 | 3/2 | 1 |
-| 1, 1/2 | 1/3 | 1, 1, 1 | 2 | 1 |
-
-W drugim wierszu `Mod` odczytuje literę `'a'` z pozycji 0 w C po (0 + 1 + 2)·⅓ s = 1 s. Liczba `1` zajmuje pozycję 1 w C i jest dostępna po (1 + 1 + 2)·⅓ s = 4/3 s. Strumień `Div` ma interwał ½ s, więc może wydać tę liczbę dopiero po 3/2 s. W dwóch wcześniejszych slotach nie emituje żadnego rekordu.
-
 ### Operacja sumy
 
 Sumowanie łączy rekordy dwóch strumieni w rytmie szybszego z nich. W tym przykładzie każda litera występuje w dwóch kolejnych rekordach wyniku.

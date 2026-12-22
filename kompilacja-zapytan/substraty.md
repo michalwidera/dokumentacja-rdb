@@ -157,7 +157,7 @@ Jeśli wszystkie warunki są spełnione, substrat `it` uznawany jest za duplikat
 
 ### Miejsce w potoku kompilacji
 
-Deduplikacja następuje po ustaleniu interwałów i wyniesieniu wspólnych przesunięć czasu, przed drugą kontrolą nazw substratów. Kolejność w `compiler::compile()` jest następująca:
+Deduplikacja następuje po ustaleniu interwałów i uproszczeniu przesunięć w przeplocie, przed drugą kontrolą nazw substratów. Kolejność w `compiler::compile()` jest następująca:
 
 <div class="timeline compact">
 
@@ -169,7 +169,7 @@ Deduplikacja następuje po ustaleniu interwałów i wyniesieniu wspólnych przes
 - `validateSubstratNameUniqueness` - pierwsza kontrola przed sortowaniem
 - `expandSchemaWildcards` - rozwinięcie `*` oraz `[_]`
 - `resolveStreamIntervals` - obliczenie interwałów czasowych
-- `factorMatchedHashTimeMoves` - prawo wynoszenia wspólnego przesunięcia czasu przed przeplot
+- `factorMatchedHashTimeMoves` - uproszczenie przesunięć w przeplocie
 - **`deduplicateSubstrats` - eliminacja duplikatów ← ten krok**
 - `validateSubstratNameUniqueness` - kontrola jednoznaczności nazw
 - `resolveFieldReferences` - rozwiązanie referencji do pól

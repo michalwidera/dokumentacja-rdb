@@ -19,7 +19,7 @@ Mapy odczytu przeplotu, rozplotów, różnicy i sumy liczą indeksy bez zaokrąg
 
 ## Ogony operatorów fazowych
 
-Przeplot `#`, rozploty `&` i `%` oraz różnica `-` mogą mieć inne interwały niż ich źródła. Odczytuj `tail` w slotach wyniku. Dla interwału 1/4 s jeden slot oznacza 0,25 s, a dla interwału 1/2 s oznacza 0,5 s. [Implementacja modelu](implementacja-programowa.md) pokazuje na trzech przykładach, kiedy rozplot zwraca pierwszy rekord każdej składowej.
+Przeplot `#`, rozploty `&` i `%` oraz różnica `-` mogą mieć inne interwały niż ich źródła. Odczytuj `tail` w slotach wyniku. Dla interwału 1/4 s jeden slot oznacza 0,25 s, a dla interwału 1/2 s oznacza 0,5 s.
 
 ## Okna i historia
 
