@@ -238,6 +238,7 @@ export PATH="$INSTALL_DIR:$PATH"
 cd "$REPO_DIR"
 mdbook-mermaid install .
 mdbook build
+mdbook build testy
 
 echo
 echo "Gotowe. Strona wyrenderowana w: $REPO_DIR/book/"

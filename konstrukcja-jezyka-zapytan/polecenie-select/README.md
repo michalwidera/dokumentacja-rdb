@@ -66,8 +66,6 @@ SELECT *           STREAM energy[8] FROM SUMC(square[$]@(25,100))
 
 Powstaje osiem par strumieni `square$N` i `energy$N`, po jednej na kanał. Symbol `$` wybiera numer instancji rodziny podczas rozwijania szablonu. Nie należy mylić go z `[_]`, które powiela wyrażenie pola wewnątrz jednego zapytania według płaskiego schematu wejścia.
 
-> **_NOTE:_** Składnię generatora, w tym użycie `[$]`, sprawdzają test integracyjny `stream_generator` oraz przypadki `ut_compiler` w `test/UnitTest/test_compiler.cpp`. Agregaty okien rekordów sprawdza test `window_aggregate`. Testy integracyjne opisano w załączniku [Testy integracyjne](../../zalaczniki/testy-integracyjne.md).
-
 Klauzula VOLATILE - tworzy ulotną formę zapytania. Dane pozostają w buforze pamięciowym, którego pojemność kompilator dobiera do potrzeb planu; na dysku pojawia się tylko deskryptor opisujący strukturę danych.
 
 Klauzula STORAGE umożliwia wybór sposobu tworzenia i zarządzania tworzonymi artefaktami. Pełna tabela typów z opisem każdego z nich znajduje się w rozdziale [Typy STORAGE](typy-storage.md).
@@ -122,9 +120,5 @@ Dla typów całkowitych i wymiernych nieujemna potęga całkowita ma dokładnie 
 > **ℹ️ Info** Literał ujemny jest jednym atomem gramatyki: `-2^2` oznacza `(-2)^2`. Dla pola `-v^2` oznacza `-(v^2)`. W razie wątpliwości użyj nawiasów.
 
 > **⚠️ Ostrzeżenie** Po przeplocie `A#B` nie wolno odwoływać się do jego składowych przez `A[0]`, `A.pole`, `A[_]` ani `A.*`. Przeplot ma jeden wspólny schemat; użyj nazwy strumienia wynikowego albo odzyskaj składową operatorem `&`/`%`. Szczegóły opisuje rozdział [Aliasowanie](../../kompilacja-zapytan/aliasowanie.md).
-
-> **_NOTE:_** Operator przesunięcia `A > N` ma pokrycie w teście: `issue56_timeshift` opisanym w załączniku pt. [Testy Integracyjne](../../zalaczniki/testy-integracyjne.md).
-
-> **_NOTE:_** Propagacja wartości null przez wyrażenia SELECT ma pokrycie w teście: `issue121_null_propagation` opisanym w załączniku pt. [Testy Integracyjne](../../zalaczniki/testy-integracyjne.md).
 
 Domyślną ulotność całego planu ustawia `DEFAULT VOLATILE`. Klauzula `PERSISTENT` wyłącza ją dla konkretnego wyniku. Szczegóły: [VOLATILE i PERSISTENT](klauzula-volatile.md).

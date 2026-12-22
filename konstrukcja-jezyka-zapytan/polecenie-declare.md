@@ -162,8 +162,6 @@ Pierwszy niepoprawny token danego źródła pozostawia jeden wpis `WARN` w dzien
 DECLARE pole_1 INTEGER STREAM cykliczny_stream, 0.1 TEXTFILE 'plik.txt'
 ```
 
-> **_NOTE:_** Opisana funkcjonalność ma pokrycie w teście: `Pattern7` opisanym w załączniku pt. [Testy Integracyjne](../zalaczniki/testy-integracyjne.md).
-
 Plik zadeklarowany jako `BINFILE` jest czytany jako ciąg surowych rekordów. Obowiązują te same zasady powrotu na początek pliku co przy `TEXTFILE`.
 
 Dyrektywy `DISPOSABLE`, `ONESHOT`, `LOOP` i `HOLD` sterują odczytem i cyklem życia źródeł plikowych. Ich opis i tabelę porównawczą zawiera rozdział [Opcje odczytu](polecenie-declare-opcje-odczytu.md).

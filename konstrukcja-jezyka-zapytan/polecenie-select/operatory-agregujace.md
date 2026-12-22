@@ -103,8 +103,6 @@ SELECT * STREAM min10 FROM MIN(src@(1,10))
 SELECT * STREAM max10 FROM MAX(src@(1,10))
 ```
 
-> **_NOTE:_** Reduktory bieżącego rekordu mają pokrycie w testach `simple_max`, `wide_from_names`, `agse_array` i `array_derived`, opisanych w załączniku [Testy integracyjne](../../zalaczniki/testy-integracyjne.md).
-
 ---
 
 ## Agregaty okna rekordowego w SELECT
@@ -223,8 +221,6 @@ Rozmiar pola wynikowego: 8 (z `to_string`) + 3 (literal `_ok`) = 11 bajtów.
 
 `to_string` przydaje się przy eksporcie do systemów przyjmujących dane tekstowe (Graphite, InfluxDB przez `xqry`) lub przy tworzeniu etykiet zdarzeń łączonych z wyjściem `DO DUMP`.
 
-> **_NOTE:_** Opisana funkcjonalność ma pokrycie w testach: `issue121_isnull`, `issue128_numeric_to_string`, `issue128_string_to_numeric` opisanych w załączniku pt. [Testy Integracyjne](../../zalaczniki/testy-integracyjne.md).
-
 ---
 
 ## Przykład konwersji: to_integer
@@ -280,5 +276,3 @@ Ten sam problem dotyczy każdego języka, w którym dzielenie całkowite podłog
 ### Zastosowanie
 
 `to_integer` jest właściwe tam, gdzie odbiorca artefaktu ma przyjąć liczbę całkowitą i część ułamkowa nie jest potrzebna. Tam, gdzie wartość ma pozostać dokładna, właściwe jest `to_string`, które zapisuje ułamek jako tekst `licznik/mianownik`, albo odczyt pary wprost (→ [Układ pola RATIONAL](../../architektura-systemu-przetwarzania-danych/format-zapisu-danych/pliki.md#układ-pola-rational)).
-
-> **_NOTE:_** Opisana funkcjonalność ma pokrycie w testach: `issue128_string_to_numeric` opisanym w załączniku pt. [Testy Integracyjne](../../zalaczniki/testy-integracyjne.md), oraz w testach jednostkowych `ut_payload` i `ut_convertTypes`, przypinających układ pola `RATIONAL` i regułę zaokrąglenia.

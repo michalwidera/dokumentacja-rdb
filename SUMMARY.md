@@ -92,5 +92,5 @@
   * [Geneza systemu](zalaczniki/geneza-systemu/README.md)
     * [Dlaczego wybrano taką nazwę dla systemu?](zalaczniki/geneza-systemu/dlaczego-wybrano-taka-nazwe-dla-systemu.md)
   * [Kolorowanie składni RQL](zalaczniki/kolorowanie-skladni/README.md)
-  * [Testy integracyjne](zalaczniki/testy-integracyjne.md)
+  * [Testy i weryfikacja](zalaczniki/testy-integracyjne.md)
 * [Literatura](literatura.md)

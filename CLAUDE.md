@@ -24,6 +24,7 @@ mdbook serve               # http://localhost:3000 with live reload
 
 # Build only
 mdbook build               # output → book/
+mdbook build testy         # test supplement → book/testy/ (run after the book: building the book clears book/)
 ```
 
 ## Authoring Rules
@@ -103,7 +104,9 @@ Further rules:
 |------|---------|
 | `book.toml` | mdBook config: title, language, MathJax, Mermaid, GitHub edit links |
 | `SUMMARY.md` | Table of contents (mdBook format) |
-| `.github/workflows/deploy.yml` | CI: installs mdBook + mdbook-mermaid, builds, deploys to GitHub Pages; also renders `book/retractordb.pdf` and `book/retractordb.epub` via Pandoc from the same preprocessed `SUMMARY.md`-ordered Markdown (skip both with a `[skippdf]` commit message tag, which restores the previous deployment's copies instead) |
+| `testy/` | Test supplement for engine developers: a separate book with its own `book.toml` and `SUMMARY.md`, published under `/testy/`. Links between the two books are full `https://` addresses, because relative ones break in the PDF |
+| `scripts/build-pdf.sh` | Renders one book to PDF (and EPUB) via Pandoc from the `SUMMARY.md`-ordered Markdown; used by CI and locally |
+| `.github/workflows/deploy.yml` | CI: installs mdBook + mdbook-mermaid, builds, deploys to GitHub Pages; also renders `book/retractordb.pdf`, `book/retractordb.epub` and `book/testy/retractordb-testy.pdf` with `scripts/build-pdf.sh` (skip all three with a `[skippdf]` commit message tag, which restores the previous deployment's copies instead and stops the deployment if any of them is missing) |
 | `.gitignore` | Excludes `book/` and `mermaid.min.js` (`mermaid-init.js` is tracked with the mdBook 0.5 theme-switch fix) |
 | `migrate_to_mdbook.py` | One-time migration script (GitBook → mdBook); idempotent, safe to re-run |
 

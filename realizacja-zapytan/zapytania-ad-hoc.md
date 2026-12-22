@@ -206,5 +206,3 @@ fields:
 ```
 
 Jak widać dodatkowe zapytanie str2 zostało poprawnie złączone z istniejącym planem realizacji zapytania. Widać też, że `str2` ma mniej rekordów niż `str1` (11 wobec 13), choć jego interwał jest krótszy (2/3 s wobec 1 s). Zaczął się bowiem dopiero po dołączeniu do działającego planu.
-
-> **_NOTE:_** Opisana funkcjonalność ma pokrycie w teście: `issue6_adhoc` opisanym w załączniku pt. [Testy Integracyjne](../zalaczniki/testy-integracyjne.md).

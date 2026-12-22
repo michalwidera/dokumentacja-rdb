@@ -30,13 +30,9 @@ W obszarze załączników znalazły się dokumenty, które nie są związane bez
 
   Opcje i przykłady wywołań programów `xretractor`, `xqry` i `xtrdb` oraz [`rql2svg`](opcje-wywolania/rql2svg.md) do rysowania planów zapytań.
 
-- **[Testy integracyjne](testy-integracyjne.md)**
+- **[Testy i weryfikacja](testy-integracyjne.md)**
 
-  Przewodnik po katalogu **`test/IntegrationTest`** (157 katalogów scenariuszy z `CMakeLists.txt` w rewizji `3802afbb`) z opisem zamiaru każdego scenariusza oraz mapą wymagań `covers:` dla katalogu błędów RQL. Rozdział oddziela też pozostałe zestawy w drzewie `test/`: testy jednostkowe GTest (`test/UnitTest`, które zależnie od kontraktu również tworzą pliki, procesy potomne i IPC), testy narzędzia `rql2svg` (`test/Rql2svgTest`), testy skryptowe i opcjonalnego API monitorowania (`test/ScriptTest`, etykieta `api`), testy wiązania Pythona (`api/python/tests/` rejestrowane w `test/CMakeLists.txt`, etykieta `python`), strażników repozytorium z `test/CMakeLists.txt` oraz bramki badawcze (`test/research_gate`, poza `ninja test`).
-
-  Scenariusze integracyjne silnika uruchamiają zainstalowane binaria (`xretractor`, `xqry`, `xtrdb`; dodatkowo `it_packaging` wywołuje `rql2svg -h` przy `RDB_RQL2SVG=ON`). Większość katalogów otrzymuje jedną z szesnastu przestrzeni `RDB_NAMESPACE`, własny `TMPDIR` i blokadę zasobu CTest, co pozwala na równoległe wykonanie bez kolizji nazw strumieni, IPC i plików roboczych; scenariusze badające globalną tożsamość, współpracę wielu serwerów lub sprzątanie pozostałości używają `RUN_SERIAL`. Oprawa `it_provenance_guard` sprawdza przed nimi zgodność programów z `PATH` z celami budowy oraz zgodność bieżących źródeł `test/IntegrationTest/` z manifestem z konfiguracji.
-
-  Uruchomienie z `build/Debug/`: `ninja install && ninja test` (zwykły zestaw bez `valgrind` i bez `api` przy `RDB_WITH_API=OFF`), `ninja test-valgrind`, `ninja test-api`, `ctest -L rql2svg` lub `ctest -R '^nazwa$' -V`; aktualną listę wpisów zwraca `ctest -N`.
+  Co sprawdzają testy silnika i jak je uruchomić. Katalog scenariuszy, mapa wymagań `covers:` oraz opis Valgrinda i sanitizerów są w osobnym [suplemencie o testach](https://dokumentacja.retractordb.com/testy/).
 
 - **[API Python i Jupyter](python-jupyter-api.md)**
 

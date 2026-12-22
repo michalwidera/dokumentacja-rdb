@@ -20,14 +20,16 @@ usage() {
   cat <<EOF
 Użycie: $(basename "$0") [OPCJE]
 
-Buduje dokumentację RetractorDB do plików HTML w katalogu book/
+Buduje dokumentację RetractorDB do plików HTML w katalogu book/,
+a suplement o testach (katalog testy/) do book/testy/
 (odpowiednik kroku "Build" z .github/workflows/deploy.yml).
 Korzysta wyłącznie z zainstalowanych narzędzi - niczego nie instaluje.
 
 Opcje:
   --clean     usuwa katalog book/ przed budową (build od zera)
   --serve     po zbudowaniu uruchamia 'mdbook serve --open'
-              (podgląd na żywo z przeładowywaniem po zmianach)
+              (podgląd na żywo z przeładowywaniem po zmianach; obejmuje samą
+              książkę, suplement pokazuje 'mdbook serve testy --open')
   -h, --help  wyświetla tę pomoc
 
 Przykłady:
@@ -83,6 +85,7 @@ fi
 
 mdbook-mermaid install .
 mdbook build
+mdbook build testy
 
 printf "${C_GREEN}Gotowe.${C_RESET} Strona wyrenderowana w: %s/book/\n" "$REPO_DIR"
 

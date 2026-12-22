@@ -62,8 +62,6 @@ Wywołamy następnie ponownie program swirly zobaczymy bardziej dokładny rysune
 
 Na diagramie przedstawionym na rysunku Rys. 6 widać, które kulki zostały połączone i z których kulek powstały. Przypominam jednak że to obraz poprawiony ręcznie, dla celów tego opracowania – generator wbudowany w kompilator nie realizuje tej funkcjonalności.
 
-> **_NOTE:_** Opisana funkcjonalność ma pokrycie w testach: `Pattern1`, `issue167_triarg` opisanych w załączniku pt. [Testy Integracyjne](../../zalaczniki/testy-integracyjne.md).
-
 ## Ta sama nazwa w FROM więcej niż raz
 
 Strumień może wystąpić w wyrażeniu `FROM` więcej niż raz - wprost i pod innym operatorem, np. `bar + MAX(bar)` albo `src + src>1`, lub dwukrotnie pod różnymi operatorami, np. `src@(1,5) + src@(2,3)`. Rekord wejściowy zawiera wtedy osobny blok pól dla każdego wystąpienia, a odwołanie po nazwie (`bar[0]`, `src[4]`) oraz rozwinięcie `SELECT *` muszą wskazać jeden z nich. Kompilator wybiera pierwsze wystąpienie w stałej kolejności: najpierw bezpośrednie operandy wyrażenia w kolejności zapisu, dopiero potem strumienie ukryte pod operatorami (reduktorem, przesunięciem, oknem), również w kolejności zapisu. Tę samą kolejność stosuje kontrola zakresu indeksu, więc granica `src[k]` jest mierzona na tym wystąpieniu, które odwołanie przeczyta.

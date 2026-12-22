@@ -2,7 +2,7 @@
 
 Błędne zapytanie może zostać odrzucone przy rozpoznawaniu składni, sprawdzaniu wartości liczbowych lub budowie planu. Ten rozdział wyjaśnia komunikaty zgłaszane przez parser i kompilator oraz pokazuje, jak poprawić zapis. Obejmuje także konstrukcje zgodne z gramatyką, których silnik nie potrafi wykonać, np. okno historyczne bez źródła danych.
 
-Mapa testów jednostkowych i integracyjnych oraz sposób wiązania identyfikatorów wymagań są opisane w [załączniku Testy integracyjne](../zalaczniki/testy-integracyjne.md#wymagania-w-kodzie-i-powiązanie-z-testami).
+[Mapę testów jednostkowych i integracyjnych](https://dokumentacja.retractordb.com/testy/mapa-bledow-rql.html) oraz [sposób wiązania identyfikatorów wymagań](https://dokumentacja.retractordb.com/testy/wymagania-i-covers.html) opisuje suplement o testach.
 
 Przejdź do grupy odpowiadającej komunikatowi:
 
@@ -98,7 +98,7 @@ W `RULE WHEN` porównanie ma dwa argumenty. Zapis zakresu wymaga `AND`; `NOT` na
 
 Ostatnia poprawka realizuje sprawdzenie zera w polu wynikowym. Jeśli potrzebne jest zanegowanie złożonego warunku, zapisz je w regule, zgodnie z [opisem warunków logicznych](polecenie-rule-warunek-logiczny.md).
 
-**Testy i wymagania:** [Składnia, komentarze i pozycje błędów](../zalaczniki/testy-integracyjne.md#rql-tests-syntax).
+**Testy i wymagania:** [Składnia, komentarze i pozycje błędów](https://dokumentacja.retractordb.com/testy/mapa-bledow-rql.html#rql-tests-syntax).
 
 ## Liczby, interwały i wymiary
 
@@ -178,7 +178,7 @@ SELECT * STREAM shifted FROM slow>1
 SELECT * STREAM result FROM fast+shifted
 ```
 
-**Testy i wymagania:** [Liczby, interwały i limity](../zalaczniki/testy-integracyjne.md#rql-tests-numbers).
+**Testy i wymagania:** [Liczby, interwały i limity](https://dokumentacja.retractordb.com/testy/mapa-bledow-rql.html#rql-tests-numbers).
 
 ## Nazwy strumieni, pola i zależności
 
@@ -237,7 +237,7 @@ SELECT * STREAM second FROM src
 
 W poprawionej parze producent `second` nadal występuje po konsumencie, ale zależność kończy się w źródle `src`. Więcej: [Wykrywanie pętli w kompilacji](../kompilacja-zapytan/wykrywanie-petli.md).
 
-**Testy i wymagania:** [Odwołania, indeksy, przeplot i cykle](../zalaczniki/testy-integracyjne.md#rql-tests-references).
+**Testy i wymagania:** [Odwołania, indeksy, przeplot i cykle](https://dokumentacja.retractordb.com/testy/mapa-bledow-rql.html#rql-tests-references).
 
 ## Operatory strumieniowe i funkcje
 
@@ -338,7 +338,7 @@ SELECT Sqrt(to_double(reduced[0])) STREAM result FROM reduced
 
 W tym przypadku fragment komunikatu to `'Sqrt' over a RATIONAL value is not implemented`. Konwersja jest świadomym przejściem od wartości dokładnej do przybliżonej. Lista funkcji i zasady typów: [Wyrażenia pól i funkcje skalarne](polecenie-select/wyrazenia-pol-i-funkcje-skalarne.md).
 
-**Testy i wymagania:** [Funkcje i typy operandów](../zalaczniki/testy-integracyjne.md#rql-tests-functions).
+**Testy i wymagania:** [Funkcje i typy operandów](https://dokumentacja.retractordb.com/testy/mapa-bledow-rql.html#rql-tests-functions).
 
 ## Okna historyczne w liście SELECT
 
@@ -412,7 +412,7 @@ RULE alarm ON mean WHEN mean[0] > 10 DO DUMP -1 TO 1
 
 Ta sama metoda dotyczy wartości przypisywanej przez `DO SET`. Dodatkowo zmienna `VAR` nie może występować wewnątrz argumentu okna: zmienia się w czasie wykonania, a historia przechowuje rekordy źródła, nie dawne wartości zmiennej. Pełne zasady: [Operatory agregujące](polecenie-select/operatory-agregujace.md).
 
-**Testy i wymagania:** [Okna historyczne](../zalaczniki/testy-integracyjne.md#rql-tests-windows).
+**Testy i wymagania:** [Okna historyczne](https://dokumentacja.retractordb.com/testy/mapa-bledow-rql.html#rql-tests-windows).
 
 ## LET, VAR i DO SET
 
@@ -540,7 +540,7 @@ RULE update ON out WHEN out[0] > 0 DO SET ?LEVEL = to_double(out[0])+0.5
 
 Poprawka zachowuje część ułamkową przez zmianę typu zmiennej na `DOUBLE`. Jeśli aplikacja potrzebuje liczby całkowitej, można zamiast tego jawnie użyć `to_integer` dla całego wyrażenia, uwzględniając obcięcie części ułamkowej. Szczegóły: [LET](polecenie-let.md) oraz [VAR i DO SET](polecenie-var.md).
 
-**Testy i wymagania:** [Stałe LET i adnotacje typu](../zalaczniki/testy-integracyjne.md#rql-tests-constants); [Zmienne VAR i przypisania DO SET](../zalaczniki/testy-integracyjne.md#rql-tests-variables).
+**Testy i wymagania:** [Stałe LET i adnotacje typu](https://dokumentacja.retractordb.com/testy/mapa-bledow-rql.html#rql-tests-constants); [Zmienne VAR i przypisania DO SET](https://dokumentacja.retractordb.com/testy/mapa-bledow-rql.html#rql-tests-variables).
 
 ## Generatory rodzin strumieni
 
@@ -592,7 +592,7 @@ SELECT * STREAM chosen FROM cell[0]
 RULE increase ON chosen WHEN chosen[0] > 0 DO SET ?COUNT = ?COUNT+1
 ```
 
-**Testy i wymagania:** [Rodziny strumieni](../zalaczniki/testy-integracyjne.md#rql-tests-generators).
+**Testy i wymagania:** [Rodziny strumieni](https://dokumentacja.retractordb.com/testy/mapa-bledow-rql.html#rql-tests-generators).
 
 ## Reguły RULE
 
@@ -652,7 +652,7 @@ RULE b_c ON a WHEN a[0] > 0 DO DUMP -1 TO 1
 RULE alarm ON a_b WHEN a_b[0] > 0 DO DUMP -1 TO 1
 ```
 
-**Testy i wymagania:** [Cele RULE, zakresy DUMP i nazwy zrzutów](../zalaczniki/testy-integracyjne.md#rql-tests-rules).
+**Testy i wymagania:** [Cele RULE, zakresy DUMP i nazwy zrzutów](https://dokumentacja.retractordb.com/testy/mapa-bledow-rql.html#rql-tests-rules).
 
 ## Źródła, magazyny i dyrektywy
 
@@ -759,7 +759,7 @@ DECLARE text STRING[65536] STREAM wide, 1 BINFILE 'szerokie.bin'
 SELECT * STREAM result FROM wide>10 VOLATILE
 ```
 
-**Testy i wymagania:** [Źródła, dyrektywy i retencja](../zalaczniki/testy-integracyjne.md#rql-tests-storage).
+**Testy i wymagania:** [Źródła, dyrektywy i retencja](https://dokumentacja.retractordb.com/testy/mapa-bledow-rql.html#rql-tests-storage).
 
 ## Odmowy ad hoc i przeładowania planu
 

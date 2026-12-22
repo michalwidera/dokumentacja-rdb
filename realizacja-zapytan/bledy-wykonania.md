@@ -240,4 +240,4 @@ Podstawę opisu sprawdzono w kodzie `master` w rewizji `e0857dc8ba5387929c0e79d1
 
 Testy sondy używają rzeczywistych procesów potomnych i sprawdzają tożsamość, okres, stan zombie, granicę epoki oraz zmiany listy podczas przebiegu. Ponownego użycia PID i nieczytelnego wpisu procesu nie wymuszają; te warunki sprawdzono przez analizę kodu.
 
-Mapa pokrycia i znaczenie identyfikatorów wymagań znajdują się w [Testach integracyjnych](../zalaczniki/testy-integracyjne.md#wymagania-w-kodzie-i-powiązanie-z-testami). Przy zgłoszeniu awarii podaj pierwszy błąd, jego skutek oraz najmniejszy plan i dane pozwalające go odtworzyć; usuń z materiału dane, których nie wolno udostępniać.
+[Mapę pokrycia](https://dokumentacja.retractordb.com/testy/mapa-bledow-rql.html) i [znaczenie identyfikatorów wymagań](https://dokumentacja.retractordb.com/testy/wymagania-i-covers.html) opisuje suplement o testach. Przy zgłoszeniu awarii podaj pierwszy błąd, jego skutek oraz najmniejszy plan i dane pozwalające go odtworzyć; usuń z materiału dane, których nie wolno udostępniać.

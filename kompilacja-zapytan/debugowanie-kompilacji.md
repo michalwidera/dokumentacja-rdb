@@ -120,8 +120,6 @@ Graf pokazuje zależności między strumieniami jako krawędzie skierowane od st
 
 Wyjście DOT powstaje dopiero po **udanej kompilacji**. `-d` nie pokazuje częściowego grafu odrzuconego planu. Uruchamiaj `dot` przez `&&`, jak powyżej, aby odmowa kompilacji nie prowadziła do przetwarzania pustego lub niekompletnego pliku.
 
-> **_NOTE:_** Generowanie grafu DOT sprawdza test `issue31_doc` opisany w załączniku [Testy Integracyjne](../zalaczniki/testy-integracyjne.md).
-
 ## Weryfikacja interwałów
 
 Jeśli delta strumienia wynikowego jest niespodziewana:

@@ -89,5 +89,3 @@ Poniższe podrozdziały prezentują konkretne zastosowania operatora AgSe:
 Polecenia `xqry --null` w przykładach pomijają wiersze całkowicie `NULL`, w tym powiadomienia IPC sprzed pierwszego pełnego okna. Filtr pomija również prawdziwe wyniki całkowicie `NULL`; aby je obserwować, pomiń tę opcję. Kontrakt odbioru opisują [opcje xqry](../../zalaczniki/opcje-wywolania/xqry.md).
 
 Na początku rozważymy proces serializacji w operatorze Agregacji i Serializacji – AgSe.
-
-> **_NOTE:_** Opisana funkcjonalność ma pokrycie w testach: `agse1`, `agse2`, `agse3`, `Pattern6` opisanych w załączniku pt. [Testy Integracyjne](../../zalaczniki/testy-integracyjne.md).

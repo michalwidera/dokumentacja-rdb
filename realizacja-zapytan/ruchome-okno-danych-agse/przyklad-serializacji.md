@@ -128,6 +128,3 @@ Historyczny zapis eksperymentu poniżej pokazuje serializację i odwracanie pól
 <figure><img src="../../assets/agse-example.svg" alt="Animowany zapis sesji terminala w tmux ilustrujący eksperyment z serializacją AGSE i odwracaniem kolejności pól"><figcaption><p>Animacja. Zapis sesji eksperymentu z serializatorem AGSE</p></figcaption></figure>
 
 </div>
-
-> **_NOTE:_** Opisana funkcjonalność ma pokrycie w testach: `agse1`, `agse2`, `agse3`, `Pattern6` opisanych w załączniku pt. [Testy Integracyjne](../../zalaczniki/testy-integracyjne.md).
-

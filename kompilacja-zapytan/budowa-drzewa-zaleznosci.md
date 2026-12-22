@@ -61,7 +61,3 @@ Tak dołączone zapytanie spowoduje modyfikację drzewa zależności w sposób p
 Substrat został oznaczony innym kolorem oraz oznaczeniem Auto znajdującym się obok interwału czasowego.
 
 Graf zależności musi być acyklicznym grafem skierowanym (DAG). Próba zdefiniowania strumienia odwołującego się do własnych wyników tworzy cykl i kończy się błędem kompilacji. Mechanizm wykrywania opisany jest w rozdziale [Wykrywanie pętli w kompilacji](wykrywanie-petli.md).
-
-> **ℹ️ Info**
->
-> Scenariusz `subquery` sprawdza kompilację i graf DOT dla zagnieżdżonych operacji przeplotu i przesunięcia. Zobacz [Testy integracyjne](../zalaczniki/testy-integracyjne.md).

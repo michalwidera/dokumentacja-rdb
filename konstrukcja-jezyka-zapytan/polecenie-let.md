@@ -4,8 +4,6 @@ Polecenie `LET` nadaje nazwę stałej liczbowej. Plan może potem odwoływać si
 
 Stała nie jest zmienną: jej wartość jest ustalona w chwili wczytania planu i nie zmienia się podczas wykonania. Liczby wpisane wprost w zapytanie (literały) pozostają pełnoprawne, a obie formy mogą występować w jednym planie.
 
-> **_NOTE:_** Opisana funkcjonalność ma pokrycie w testach: `let_constants`, `let_typed` i `adhoc_parse_error` opisanych w załączniku pt. [Testy Integracyjne](../zalaczniki/testy-integracyjne.md) oraz w testach jednostkowych kompilatora (`ut_compiler`).
-
 ## Składnia
 
 ```rql

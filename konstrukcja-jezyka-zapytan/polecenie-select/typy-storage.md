@@ -46,8 +46,6 @@ Strumień plikowy bez `RETENTION`, z `segmenty = 0` albo w magazynie bez retencj
 
 Start bez dyrektywy `ROTATION` zaczyna od zera wyniki `SELECT` i substraty: kasuje całą rodzinę ich plików - dane z plikiem `.shadow`, `.desc`, `.meta` i segmenty retencji. Nie usuwa plików źródeł `DECLARE`. Z dyrektywą `ROTATION` zachowane pliki magazynów dyskowych muszą pasować do planu: jeśli `.desc` ma inny typ magazynu albo inną retencję, start (i `xqry --reset`) jest odmową z nazwą strumienia i obiema konfiguracjami. W przypadku `MEMORY` także przy `ROTATION` usuwane są stare pliki deskryptora i metadanych, aby nowy pierścień nie odziedziczył konfiguracji poprzedniego planu. Zmiana pojemności przy zachowanych segmentach przestawiłaby adresowanie rekordów, dlatego operator wybiera: przywrócić poprzednią konfigurację w planie albo usunąć pliki strumienia.
 
-> **_NOTE:_** Typ `MEMORY` (SUBSTRAT 'memory') ma pokrycie w testach: `issue61_tmpmem` (sekwencyjny i równoległy) opisanych w załączniku pt. [Testy Integracyjne](../../zalaczniki/testy-integracyjne.md).
-
 ## Dowiązania w ścieżkach magazynu
 
 Zapis do plików magazynu odmawia podążania za dowiązaniem symbolicznym pod końcową nazwą danych, cienia, metadanych lub deskryptora. Jawny `REF` przekazany przez wywołującego może dopuścić dowiązanie głównego pliku danych; wyjątek nie obejmuje nazw segmentów retencji ani plików pomocniczych. Dowiązania katalogów nadrzędnych pozostają dozwolone. Szczegóły odmów, wyjątku `REF` i granic ochrony opisano w rozdziale [Pliki](../../architektura-systemu-przetwarzania-danych/format-zapisu-danych/pliki.md#otwieranie-plików-i-dowiązania).

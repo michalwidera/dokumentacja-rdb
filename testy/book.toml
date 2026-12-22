@@ -1,0 +1,14 @@
+# Suplement o testach. Zbuduj go po książce (mdbook build testy), bo budowa książki czyści book/.
+[book]
+title = "RetractorDB: testy silnika"
+authors = ["Michal Widera"]
+language = "pl"
+src = "."
+
+[build]
+build-dir = "../book/testy"
+
+[output.html]
+git-repository-url = "https://github.com/michalwidera/dokumentacja-rdb"
+edit-url-template = "https://github.com/michalwidera/dokumentacja-rdb/edit/main/testy/{path}"
+additional-js = ["../pdf-link.js"]
