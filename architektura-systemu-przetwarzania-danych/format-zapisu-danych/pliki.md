@@ -306,7 +306,7 @@ _Rys. 16. Cykl życia obiektu metaData_
 
 **Konstruktor** (`metaData(descriptor, path)`):
 - Inicjalizuje pusty `currentEntry_` na podstawie liczby pól deskryptora.
-- Wywołuje `loadIndex()` - jeżeli plik istnieje, wczytuje wszystkie zatwierdzone segmenty, wyznacza `committedRecordCount_`, a ostatni niegapowy segment przenosi z powrotem do `currentEntry_` (umożliwia kontynuację serii RLE po restarcie).
+- Wywołuje `loadIndex()` - jeżeli plik istnieje, wczytuje wszystkie zatwierdzone segmenty bez zmiany pliku, wyznacza `committedRecordCount_` i oznacza ostatni niegapowy segment jako możliwy do wydłużenia (umożliwia kontynuację serii RLE po restarcie).
 - Jeżeli plik nie istnieje, tworzy go i zapisuje nagłówek (8 bajtów zarezerwowanych, zera).
 
 **Destruktor** automatycznie wywołuje `flushCurrentEntry()`, gwarantując, że bieżący bufor trafi na dysk nawet gdy program zakończy pracę w normalnym trybie.
@@ -379,7 +379,7 @@ Klasa `storage` wywołuje `flushCurrentEntry()` po **udanym fizycznym dopisaniu 
 
 `flushCurrentEntry()` zapisuje bieżący wpis indeksu do pliku, ograniczając ilość metadanych pozostających wyłącznie w pamięci procesu. Ten zapis nie obejmuje `fsync` po każdym rekordzie ani transakcyjnego zatwierdzenia danych wraz z indeksem, więc sam w sobie nie gwarantuje spójności po awarii procesu lub utracie zasilania. Test `ut_metaData_usage` sprawdza sekwencję dopisania i jawnego flushu; nie symuluje awarii procesu.
 
-Przepisanie indeksu przez `MetaIndexStore::rewrite()` zwraca `Result` z błędem `Errc::IO` i `errno`, jeśli nie uda się otworzyć lub zapisać pliku tymczasowego albo podmienić `.meta`. `onRecordModified()` przekazuje ten błąd przed zmianą stanu indeksu w pamięci; nie zapewnia to transakcji z wcześniejszym zapisem danych. Błąd przepisania przy `loadIndex()` jest błędem inicjalizacji i odłącza persystencję. Osobne ścieżki `appendEntry`, `overwriteLast` i `saveHeader` nadal nie mają takiej propagacji błędów; port #511 nie daje ogólnej gwarancji wykrycia każdej awarii zapisu metadanych. Regresje odmowy podmiany sprawdza `ut_metaData`.
+Przepisanie indeksu przez `MetaIndexStore::rewrite()` zwraca `Result` z błędem `Errc::IO` i `errno`, jeśli nie uda się otworzyć lub zapisać pliku tymczasowego albo podmienić `.meta`. `onRecordModified()` przekazuje ten błąd przed zmianą stanu indeksu w pamięci; nie zapewnia to transakcji z wcześniejszym zapisem danych. `loadIndex()` tylko czyta plik; uszkodzony wpis jest błędem inicjalizacji, a magazyn odmawia otwarcia. Osobne ścieżki `appendEntry`, `overwriteLast` i `saveHeader` nadal nie mają takiej propagacji błędów; port #511 nie daje ogólnej gwarancji wykrycia każdej awarii zapisu metadanych. Regresje odmowy podmiany sprawdza `ut_metaData`.
 
 Naiwna implementacja dopisywałaby nowy wpis do pliku przy każdym flushu - powodując wzrost pliku proporcjonalny do liczby rekordów, nawet bez zmian wzorca null.
 
@@ -433,8 +433,10 @@ Po restarcie procesu nowy obiekt `metaData` wczytuje plik przez `loadIndex()` (s
 
 1. Pomija nagłówek - 8 bajtów zarezerwowanych; nic z nich nie jest interpretowane.
 2. Wczytuje wszystkie zatwierdzone wpisy z pliku.
-3. Jeżeli ostatni wpis **nie jest gap-em** - przenosi go z powrotem do `currentEntry_` i usuwa z pliku (umożliwia kontynuację RLE po restarcie bez duplikacji).
-4. Wyznacza `committedRecordCount_` jako sumę `recordCount` wszystkich niegalowych wpisów pozostałych w pliku.
+3. Jeżeli ostatni wpis **nie jest gap-em** - zostawia go w pliku i oznacza jako możliwy do wydłużenia. Pierwszy dopisany rekord o tym samym wzorcu null przenosi ten wpis do `currentEntry_`, a następny zapis nadpisuje go w miejscu (kontynuacja RLE po restarcie bez duplikacji).
+4. Wyznacza `committedRecordCount_` jako sumę `recordCount` wszystkich niegapowych wpisów w pliku.
+
+Otwarcie nie zmienia istniejącego pliku `.meta`, podobnie jak zamknięcie magazynu bez zapisu. Niepełny wpis na końcu pliku, ślad przerwanego zapisu, jest pomijany przy odczycie i znika z pliku przy pierwszym zapisie.
 
 ```mermaid
 sequenceDiagram
@@ -448,7 +450,7 @@ sequenceDiagram
 
     Proc2->>F: loadIndex()
     F-->>Proc2: odczyt wszystkich segmentów
-    Note over Proc2: ostatni segment przeniesiony do currentEntry_
+    Note over Proc2: ostatni segment zostaje w pliku
     Note over Proc2: gotowość do kontynuacji RLE
     Proc2->>Proc2: totalRecords() = 700
 ```
