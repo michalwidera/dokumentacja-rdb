@@ -22,6 +22,7 @@ Przy pierwszym kontakcie zacznij od instalacji i krótkiego przykładu, który p
 >
 > * [retractordb.pdf](retractordb.pdf)
 > * [retractordb.epub](retractordb.epub)
+> * [retractordb-testy.pdf](testy/retractordb-testy.pdf) - suplement o testach dla osób rozwijających silnik
 
 </div>
 
