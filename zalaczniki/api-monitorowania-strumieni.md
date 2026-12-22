@@ -56,7 +56,7 @@ Pole `count` w schemacie jest licznością skalarną. Tablice liczbowe zachowuj�
 
 Wiadomości nie niosą znacznika czasu źródła ani trwałego numeru sekwencji. Precyzję liczb zmiennoprzecinkowych ogranicza istniejąca tekstowa serializacja IPC, a całe opakowanie INFO musi mieścić się w limicie 1024 bajtów kolejki serwera.
 
-`--idle-timeout N` kończy JSONL po N milisekundach bez rekordu; zero wyłącza limit. Jest to niezależne od timeoutu pojedynczego odczytu w bibliotekach.
+`--idle-timeout N` kończy JSONL po N milisekundach bez rekordu; zero wyłącza limit, a z nim wykrywanie [odcięcia klienta](#ograniczenia-i-obsługa-błędów). Jest to niezależne od timeoutu pojedynczego odczytu w bibliotekach.
 
 ## Python
 
@@ -154,11 +154,13 @@ Przeniesienie `Subscription` przekazuje jej proces, schemat i przyczynę końca;
 
 ## Ograniczenia i obsługa błędów
 
-Bufory bibliotek są ograniczone: domyślnie 1024 oczekujące zdarzenia, 1 MiB na wiersz JSONL i 64 KiB zachowanego stderr. Przepełnienie bufora aplikacji daje `buffer_overflow` i zamyka subskrypcję bez cichego pomijania rekordów. Przepełnienie kolejki po stronie serwera jest ograniczeniem istniejącego IPC i może ujawnić się dopiero jako timeout bezczynności.
+Bufory bibliotek są ograniczone: domyślnie 1024 oczekujące zdarzenia, 1 MiB na wiersz JSONL i 64 KiB zachowanego stderr. Przepełnienie bufora aplikacji daje `buffer_overflow` i zamyka subskrypcję bez cichego pomijania rekordów.
+
+Osobnym ograniczeniem jest kolejka po stronie serwera. Gdy `xqry` nie nadąża z odbiorem i kolejka się zapełni, serwer usuwa subskrypcję. Przy dodatnim limicie bezczynności (`--idle-timeout`, w Pythonie `idle_timeout`, w C++ `idleTimeout`) `xqry` po jego upływie sprawdza przyczynę ciszy: odcięcie zgłasza kodem `client_dropped`, a pozostałe przypadki, także brak odpowiedzi serwera, kodem `idle_timeout`. Bez limitu, a tak działają domyślnie obie biblioteki, odcięcie nie jest wykrywane: subskrypcja pozostaje otwarta, lecz nie dostaje rekordów. Po `client_dropped` otwórz nową subskrypcję; pominięte rekordy nie są odtwarzane.
 
 Zamknięcie jest idempotentne: biblioteka wysyła SIGTERM do własnego `xqry`, czeka do sekundy, a w razie potrzeby używa SIGKILL i zbiera proces. Zamknięcie klienta zamyka wszystkie jego subskrypcje; nigdy nie wysyła `xqry --kill` do serwera.
 
-Kody błędów obejmują między innymi `read_timeout`, `idle_timeout`, `buffer_overflow`, `stream_not_found`, `no_active_plan`, `server_stopping`, `server_no_response`, `client_queue_missing`, `disconnected`, `communication_error`, `protocol_error`, `spawn_error`, `process_exit`, `process_timeout` i `closed`.
+Kody błędów obejmują między innymi `read_timeout`, `idle_timeout`, `client_dropped`, `buffer_overflow`, `stream_not_found`, `no_active_plan`, `server_stopping`, `server_no_response`, `client_queue_missing`, `disconnected`, `communication_error`, `protocol_error`, `spawn_error`, `process_exit`, `process_timeout` i `closed`.
 
 ## Budowanie i testowanie
 

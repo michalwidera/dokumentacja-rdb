@@ -158,6 +158,26 @@ SELECT * STREAM first FROM sensor@(1,32)
 SELECT * STREAM result FROM first@(1,32)
 ```
 
+`has an interval ratio too extreme to resolve its logical origin (origin search passed ... steps looking for ...)` dotyczy operatora, którego wejścia różnią się interwałem o wiele rzędów wielkości, a wolniejsze zaczyna się później, np. po przesunięciu. Kompilator szuka wtedy pierwszego rekordu, dla którego istnieją oba wejścia, i przerywa po `16777216` krokach. Zbliż interwały, np. najpierw zmniejsz częstość szybkiego źródła:
+
+**Błędnie (pełny plan):**
+
+```rql
+DECLARE x INTEGER STREAM slow, 1 TEXTFILE 'slow.txt'
+DECLARE y INTEGER STREAM fast, 1/40000000 TEXTFILE 'fast.txt'
+SELECT * STREAM shifted FROM slow>1
+SELECT * STREAM result FROM fast+shifted
+```
+
+**Poprawnie (pełny plan):**
+
+```rql
+DECLARE x INTEGER STREAM slow, 1 TEXTFILE 'slow.txt'
+DECLARE y INTEGER STREAM fast, 1/1000 TEXTFILE 'fast.txt'
+SELECT * STREAM shifted FROM slow>1
+SELECT * STREAM result FROM fast+shifted
+```
+
 **Testy i wymagania:** [Liczby, interwały i limity](../zalaczniki/testy-integracyjne.md#rql-tests-numbers).
 
 ## Nazwy strumieni, pola i zależności
@@ -328,8 +348,9 @@ Agregacja `MIN/MAX/AVG/SUMC(wyrażenie:N)` odczytuje historię jednego strumieni
 | --- | --- | --- |
 | `reads no field` | `SELECT AVG(1:3) STREAM result FROM src` | `SELECT AVG(src[0]:3) STREAM result FROM src` |
 | `window aggregates are arithmetic` | `SELECT AVG(label:3) STREAM result FROM words` | `SELECT AVG(to_double(src[0]):3) STREAM result FROM src` |
+| `there is no stream or field` | `SELECT AVG(missing[0]:3) STREAM result FROM src` | `SELECT AVG(src[0]:3) STREAM result FROM src` |
 
-Poprawka drugiego przykładu wybiera liczbowe źródło. Jeśli dane liczbowe są dostarczane jako tekst, utwórz najpierw osobny strumień z konwersją i agreguj jego wynik.
+Początek drugiego komunikatu wskazuje przyczynę: `aggregates a window over STRING field '...' of '...'` oznacza pole tekstowe, a `aggregates a window over a text expression` napis wpisany w argumencie. Poprawka wybiera liczbowe źródło. Jeśli dane liczbowe są dostarczane jako tekst, utwórz najpierw osobny strumień z konwersją i agreguj jego wynik.
 
 ### Okno nad złożonym FROM
 
@@ -346,6 +367,13 @@ SELECT AVG(src[0]:3) STREAM result FROM src+aux
 ```rql
 SELECT * STREAM joined FROM src+aux
 SELECT AVG(joined[0]:3) STREAM result FROM joined
+```
+
+Ten sam sposób usuwa odmowę `aggregates a window over an expression mixing streams '...' and '...'; a window reads the history of ONE stream`. Pojawia się ona, gdy `FROM` wskazuje jeden strumień, ale argument okna czyta dwa, np. `AVG(src[0]+aux[0]:3)`. Po złączeniu oba pola należą do jednego rekordu:
+
+```rql
+SELECT * STREAM joined FROM src+aux
+SELECT AVG(joined[0]+joined[2]:3) STREAM result FROM joined
 ```
 
 ### Zagnieżdżenie okien

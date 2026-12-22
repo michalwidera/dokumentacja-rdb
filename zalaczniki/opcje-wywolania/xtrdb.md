@@ -133,7 +133,7 @@ Przykłady:
 | `append`  | Dołącz bieżący payload jako nowy rekord na końcu pliku.    |
 | `purge`   | Usuń wszystkie rekordy z pliku (skróć plik do 0 rekordów). |
 
-Indeks poza zakresem magazynu wynikowego, także pustego, jest odrzucany przed odczytem: `read` i `rread` wypisują `record out of range - read command`, pozostawiając payload i jego poprzedni stan bez zmian. `list` i `rlist` wypisują `record out of range - list command` i przechodzą do następnego indeksu. Jeżeli sprawdzenie zakresu przepuści żądanie, ale sam odczyt zwróci brak rekordu lub błąd, stan payloadu zmienia się na `error`; `list` i `rlist` wypisują wtedy `fetch error`. Dla źródeł deklarowanych `read` i `rread` pomijają wstępną kontrolę zakresu i korzystają z wyniku odczytu źródła. Stan można sprawdzić poleceniem `status`.
+Indeks poza zakresem magazynu wynikowego, także pustego, jest odrzucany przed odczytem: `read` i `rread` wypisują `record out of range - read command`, pozostawiając payload i jego poprzedni stan bez zmian. `list` i `rlist` wypisują `record out of range - list command` i przechodzą do następnego indeksu. Jeżeli sprawdzenie zakresu przepuści żądanie, ale sam odczyt zwróci brak rekordu lub błąd, stan payloadu zmienia się na `error`; `list` i `rlist` wypisują wtedy `fetch error`. Źródła deklarowane (`BINFILE`, `TEXTFILE`, `DEVICE`) czyta się wyłącznie kolejno: każde `rread 0` pobiera następny rekord, a `read` i `list` odmawiają odczytu wskazanej pozycji i ustawiają stan `error`. Stan można sprawdzić poleceniem `status`.
 
 Udane `write N` lub `append` ustawia stan payloadu na `stored`. Próba `append` do zadeklarowanego źródła `BINFILE`, `TEXTFILE` albo `DEVICE`, które obsługuje tylko odczyt, ustawia stan `error`: dane źródła i liczba jego rekordów pozostają bez zmian, a `xtrdb` nadal przyjmuje polecenia. Stan payloadu raportowany przez `status` jest oddzielny od kodu zakończenia procesu; taka odmowa nie wymusza zakończenia z błędem.
 
@@ -192,6 +192,45 @@ Kontrakt stanu zapisu i odmowy dopisania sprawdza test integracyjny `it_xtrdb_wr
 | `echo tekst`         | Wypisz tekst na terminal (przydatne w skryptach).                                        |
 | `system polecenie`   | Wywołaj polecenie powłoki.                                                               |
 | `#` lub `rem`        | Linia komentarza (ignorowana). `#` nie wypisuje nawet promptu.                           |
+
+---
+
+## Komunikaty i kody wyjścia
+
+Kod wyjścia mówi tylko, czy sesja się rozpoczęła. Wartości podano dla Linuksa.
+
+| Komunikat | Kod | Przyczyna i działanie |
+| --- | --- | --- |
+| `xretractor is running (...) - stop it before using xtrdb.` | `1` | Działa instancja silnika. Zatrzymaj ją lub poczekaj na jej zakończenie; nawias podaje plik blokady albo PID i nazwę. |
+| `cannot verify whether xretractor is running (lock ...: ...) - refusing to use xtrdb.` | `1` | Pliku blokady nie da się sprawdzić, np. z braku prawa odczytu. Uruchom narzędzie z konta, które ma do niego dostęp. |
+| `ERROR: ...`, `Configuration error: ...` | `1` | Uszkodzony plik TOML albo niepoprawny wpis `storage.ref_dirs`. |
+| `unrecognised option '...'` | `EINTR` (`4`) | Nieznana opcja wywołania. |
+| `Descriptor not found: ...`, `Descriptor does not parse: ...` | `0` | `--storagemap` nie znalazło pliku `.desc` albo nie potrafi go odczytać. |
+
+Po rozpoczęciu sesji błąd polecenia nie kończy programu ani nie zmienia kodu wyjścia, który pozostaje równy `0`. Skrypt musi więc sprawdzać treść wyjścia i wynik `status`. Komunikaty trafiają na stdout, poza `field not found`, które trafia na `stderr`.
+
+| Komunikat polecenia | Przyczyna | Co zrobić |
+| --- | --- | --- |
+| `unconnected` | Polecenie wymaga otwartego magazynu, a żaden nie jest otwarty. | Wykonaj `open`. W skrypcie szukaj wcześniejszej odmowy `open: ...`, bo po niej każde kolejne polecenie odpowiada w ten sposób. |
+| `?` | Nieznane polecenie. Pojawia się też, gdy schemat podano dla magazynu, który ma już `.desc`, albo gdy `set` lub `setpos` nie przyjęły wartości: nieodczytane słowa są wtedy traktowane jak polecenia. | Sprawdź pisownię; dla istniejącego magazynu użyj samego `open nazwa`. |
+| `unrecognized or missing file:...` | Po `open` zabrakło nazwy pliku. | Podaj nazwę przed klamrą schematu. |
+| `open: no descriptor file for '...' and no schema - use: open ... { <schema> }` | Nie ma pliku `.desc` i nie podano schematu. | Sprawdź nazwę i katalog `storage`. Dla zrzutu DUMP podaj schemat w klamrach. |
+| `open: schema for '...' is not closed with '}'` | Wejście skończyło się przed końcem schematu. | Dopisz `}` oddzielone spacją. |
+| `invalid schema:...` | Schemat zawiera błąd; wcześniejszy komunikat `Syntax error @Descriptor` wskazuje miejsce. | Popraw typ lub nazwę pola, np. `INTEGER a`. |
+| `open: descriptor parse failed in '...': ...`, `open: storage: empty descriptor file: ...` | Plik `.desc` jest uszkodzony, pusty albo nie zawiera pól. | Przywróć go z kopii. Schemat w klamrach nie zastąpi istniejącego `.desc`. |
+| `open: storage: unsupported storage type '...' - expected one of ...` | Nazwa podana w `policy` albo w polu `TYPE` nie jest znanym profilem. | Użyj jednej z nazw wymienionych w komunikacie. |
+| `open: cannot open output file '...': ...` | Magazyn wynikowy jest otwierany do zapisu, także gdy chcesz go tylko przejrzeć. `Permission denied` oznacza brak prawa zapisu, a `Too many levels of symbolic links` dowiązanie w miejscu pliku danych. | Pracuj na kopii plików, do której masz prawo zapisu. Dowiązanie zastąp zwykłym plikiem. |
+| `open: Bitset size ... exceeds remaining buffer (... bytes) in ...` | Plik `.meta` zawiera uszkodzony wpis. | Przywróć `.meta` z kopii. Nie usuwaj go: `open` utworzy pusty indeks, a informacja o wartościach `NULL` i przerwach przepadnie. |
+| `meta file not found: ...` | Magazyn nie ma pliku `.meta`. Dla źródła deklarowanego to stan poprawny. | Dla magazynu wynikowego sprawdź katalog `storage` i kompletność skopiowanych plików. |
+| `warning: unexpected meta payload alignment`, `truncated entry at index: ...` | `metaraw` znalazło na końcu pliku `.meta` niepełny wpis, zwykle po przerwanym zapisie. | Wcześniejsze wpisy są poprawne i nadal używane. Porównaj liczbę rekordów z `meta` i `size`. |
+| `field not found` | `setpos` nie obsługuje typu tego pola, np. `FLOAT`, `UINT` lub `RATIONAL`. Pole istnieje, ale wartość nie została zapisana, mimo że `status` pokazuje `changed`. | Użyj `set nazwa wartość`. |
+| `record out of range - read command`, `record out of range - list command`, `record out of range - Check append command.` | Indeks wykracza poza liczbę rekordów. | Sprawdź `size`. Nowy rekord dopisuje `append`, nie `write`. |
+| `read: storage::read: cannot read directly from a declared (DEVICE/TEXTSOURCE) storage` | Źródła deklarowanego nie można czytać od wskazanej pozycji. | Powtarzaj `rread 0`. |
+| `read: ... (result=34: Numerical result out of range)` | Pierścień `MEMORY` nie przechowuje już tego rekordu. To samo dotyczy `write: ...`. | Wybierz nowszy indeks albo większe `RETMEMORY` w schemacie. |
+| `append: read-only storage`, `purge: ... (result=95: Operation not supported)` | Źródło deklarowane jest tylko do odczytu. | Zmień dane po stronie producenta lub pracuj na osobnym magazynie. |
+| `system command error: ...` | Polecenie powłoki zakończyło się niepowodzeniem. Liczba jest statusem funkcji `system(3)`: kod wyjścia `1` jest pokazywany jako `256`. | Uruchom polecenie bezpośrednio w powłoce. |
+
+> **⚠️ Ostrzeżenie** `set` nie zgłasza wszystkich pomyłek w terminalu. Nazwa nieistniejącego pola trafia tylko do dziennika, a tekst podany dla pola liczbowego kończy sesję bez komunikatu i z kodem `0`, więc dalsza część skryptu nie jest wykonywana. `setpos` i `getpos` nie sprawdzają, czy indeks mieści się w schemacie. Nazwy, typy i kolejność pól sprawdź wcześniej poleceniem `desc`.
 
 ---
 

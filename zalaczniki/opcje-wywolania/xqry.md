@@ -265,7 +265,7 @@ xqry --server laboratory --jsonl --detail temperature
 xqry --server laboratory --jsonl --select temperature --elimitqry 10
 ```
 
-Każdy wiersz stdout jest kompletnym obiektem JSON z `version: 1` i polem `event`. Obsługiwane zdarzenia to `pong`, `streams`, `schema`, `record`, `end` i `error`. Diagnostyka trafia na `stderr`. `--idle-timeout N` podaje w milisekundach dopuszczalny czas bez rekordu dla subskrypcji; zero wyłącza limit.
+Każdy wiersz stdout jest kompletnym obiektem JSON z `version: 1` i polem `event`. Obsługiwane zdarzenia to `pong`, `streams`, `schema`, `record`, `end` i `error`. Diagnostyka trafia na `stderr`. `--idle-timeout N` podaje w milisekundach dopuszczalny czas bez rekordu dla subskrypcji; zero wyłącza limit. Bez limitu klient nie wykrywa, że serwer go odciął albo nagle zakończył pracę, i czeka dalej.
 
 Polecenia modyfikujące, `--bus`, YAML, pozostałe formaty wyjścia, `--null` i `--wait-server` nie łączą się z JSONL. Pełny kontrakt oraz gotowe klienty Python i C++ opisuje [API monitorowania strumieni](../api-monitorowania-strumieni.md).
 
@@ -285,6 +285,45 @@ Typowy wzorzec testowy:
 xretractor query.rql --name test --llimitqry 100 --noanykey --xqrywait &
 xqry --server test --wait-server --select strumien --elimitqry 10
 ```
+
+## Kody wyjścia
+
+Skrypt powinien rozróżniać przyczyny po kodzie, a szczegóły czytać ze `stderr`. Wartości podano dla Linuksa; w innym systemie nazwa błędu może mieć inny numer.
+
+| Kod | Wartość | Kiedy występuje |
+| --- | --- | --- |
+| - | `0` | Polecenie wykonane. Także `--bus` bez żadnej instancji oraz `--dir`, `--vars` i `--horizon` dla instancji bez planu. |
+| `EPERM` | `1` | Nie podano polecenia (`no argument.`). W trybie `--jsonl` tym kodem kończy się każde zdarzenie `error`. |
+| `ENOENT` | `2` | Nieznany strumień, instancja bez planu przy `--select` lub `--detail`, odmowa `--adhoc` albo brak pliku podanego w `--reset` (`cannot open plan file: ...`). |
+| `EINTR` | `4` | Błąd po stronie klienta: nieznana opcja lub odrzucony obiekt IPC (`Std: ...`), wadliwa konfiguracja, wyjątek odbioru lub renderowania. |
+| `ECHILD` | `10` | Nie ma serwera o tej nazwie (`IPC: No such file or directory`) albo nie pojawił się w czasie `--wait-server` (`server not available after ... seconds`). |
+| `EINVAL` | `22` | Odmowa argumentów, niejednoznaczny wybór instancji lub niepoprawne `RDB_NAMESPACE`. |
+| `ENOMSG` | `42` | `no data in stream`: subskrypcja skończyła się bez ani jednego rekordu. |
+| `ENOSR` | `63` | `server did not create the client response queue`: serwer odmówił subskrypcji lub nie utworzył kolejki. |
+| `EPROTO` | `71` | Odmowa `--reset` (`plan reload refused at ...`) albo brak poprawnej odpowiedzi na `--hello`. |
+| `ECONNABORTED` | `103` | `server dropped this client: it did not keep up with the stream`: serwer działa, ale odciął zbyt wolnego odbiorcę. |
+| `ETIMEDOUT` | `110` | Serwer nie odpowiedział w terminie albo działa, lecz strumień zamilkł. Przyczynę podaje komunikat. |
+| `ECANCELED` | `125` | `server is shutting down`: polecenie trafiło w zamykanie instancji. |
+
+Trzy przyczyny ciszy, czyli brak serwera, odcięcie klienta i milczący strumień, są rozróżniane dopiero wtedy, gdy klient odebrał co najmniej jeden rekord. Jeżeli nie dostał żadnego, wynikiem jest `ENOMSG`. Kod `0` po `--kill` nie potwierdza zatrzymania: gdy odpowiedź nie nadejdzie w terminie, na `stderr` pojawia się tylko `server not found`. Przyczyny i działania naprawcze dla poszczególnych werdyktów zawierają [Błędy wykonania](../../realizacja-zapytan/bledy-wykonania.md#błędy-klienta-xqry-i-zdarzenia-jsonl).
+
+### Odmowy argumentów
+
+Klient sprawdza argumenty przed wysłaniem czegokolwiek do serwera. Wszystkie poniższe odmowy kończą się kodem `EINVAL` (`22`). Komunikaty oznaczone „stdout” trafiają na standardowe wyjście, pozostałe na `stderr`.
+
+| Komunikat | Poprawka |
+| --- | --- |
+| `Only one output format could be selected.` (stdout) | Zostaw jedną z opcji `--raw`, `--graphite`, `--influxdb`, `--gnuplot`, `--jsonl`. |
+| `gnuplot mode need {x,y} or {x,ymin,ymax} parameters.` | Podaj dwie lub trzy liczby całkowite rozdzielone przecinkiem albo dwukropkiem, np. `-p 200,10`. |
+| `gnuplot mode need x > 0.` (stdout) | Liczba próbek w oknie musi być dodatnia. |
+| `gnuplot mode need ymin < ymax.` (stdout) | Zamień granice osi Y. W postaci `x,y` dolną granicą jest zero, więc `y` musi być dodatnie. |
+| `--gnuplot-rtl requires --gnuplot/-p mode.`, `--gnuplot-ohlc requires --gnuplot/-p mode.` | Modyfikator działa tylko z `--gnuplot`; dopisz `-p`. |
+| `only one command at a time (...)` | Rozdziel polecenia na osobne wywołania. Uważaj na opcje z jednym myślnikiem: `-yaml` oznacza `-y -a ml`, czyli zapytanie ad hoc. |
+| `--yaml/-y requires --dir/-d, --detail/-t, --vars/-v or --bus/-b` | `--yaml` zmienia tylko format i wymaga jednego z tych poleceń. |
+| `--jsonl requires a command` | Dodaj `--hello`, `--dir`, `--detail` albo `--select`. |
+| `--jsonl supports --hello, --dir, --detail or --select with nonnegative limits` | Usuń polecenie lub opcję, której JSONL nie obsługuje, albo ujemny limit. |
+| `--idle-timeout applies only to --jsonl` | Dodaj `--jsonl`; w pozostałych formatach limit ciszy ustawia `timing.query_no_data_timeout_ms`. |
+| `... live instances (...); use --server <name>` | Działa kilka instancji, a polecenie nie wskazuje żadnej. Wybierz nazwę z listy w komunikacie. |
 
 ## Informacje o wersji
 

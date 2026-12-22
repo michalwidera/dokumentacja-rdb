@@ -182,6 +182,26 @@ W tym trybie dostępne są opcje tworzenia diagramów i zrzutów diagnostycznych
 
 ---
 
+## Odmowy argumentów wywołania
+
+Poniższe odmowy zapadają przed startem przetwarzania: nie zmieniają plików magazynu ani działających instancji. Komunikaty oznaczone „stdout” trafiają na standardowe wyjście, pozostałe na `stderr`. Wartości kodów dotyczą Linuksa.
+
+| Komunikat | Kod | Przyczyna i poprawka |
+| --- | --- | --- |
+| `fatal error: --realtime and --no-clock are mutually exclusive` (stdout) | `EPERM` (`1`) | Tryb czasu rzeczywistego wymaga zegara, a `--no-clock` go wyłącza. Wybierz jedną opcję. |
+| `--autoname and --name are mutually exclusive` | `EINVAL` (`22`) | Nazwa jest albo podana, albo losowana. Usuń jedną z opcji. |
+| `invalid instance name '...': expected [a-z][a-z0-9_-]{0,31}` | `EINVAL` (`22`) | Nazwa z `--name` musi zaczynać się małą literą i mieć najwyżej 32 znaki: małe litery, cyfry, `_` i `-`. |
+| `invalid RDB_NAMESPACE value '...': expected [a-z][a-z0-9_-]{0,31}` | `EINVAL` (`22`) | Zmienna środowiskowa podlega tym samym regułom co nazwa. Popraw ją albo usuń; `xqry` odmawia tak samo. |
+| `fatal error: no input file` (stdout) | `EPERM` (`1`) | `-c` nie dostało pliku zapytań. Bez `-c` taki start jest poprawny i daje instancję bezczynną. |
+| `fatal error: file ... does not exist.` (stdout) | `EPERM` (`1`) | Podany plik zapytań nie istnieje. Ścieżka względna zależy od katalogu roboczego procesu. |
+| `fatal error: no queries to process` (stdout) | `EPERM` (`1`) | Plik podany z `-c` nie zawiera żadnej instrukcji. |
+| `Conflicting parameters.` i `Tags are referencing fields - when you set tags, leave field in dots` | `EINVAL` (`22`) | `--tags` wymaga `--fields`. Dopisz `-f`. |
+| `fatal error: --horizon cannot be combined with -d, -m or -w` | `EPERM` (`1`) | Raport horyzontu nie łączy się z wydrukiem DOT, CSV ani diagramem. Uruchom program osobno. |
+| `Diagram grid type not specified.`, `Diagram grid type is invalid.`, `Diagram cycle count is invalid.` | `EINVAL` (`22`) | Argument `--diagram` ma postać `typ[:liczba_cykli]`: typ `0` albo `1`, liczba cykli dodatnia. |
+| `unrecognised option '...'`, `the required argument for option '...' is missing` | `EINTR` (`4`) | Nieznana opcja lub brak jej wartości. Zestaw opcji zależy od trybu: porównaj `xretractor -h` i `xretractor -h -c`. |
+
+---
+
 ## Plik konfiguracyjny (TOML)
 
 Opcja `--config` (skrót `-g`) wskazuje plik konfiguracyjny także przy `-c`; bez niej program przeszukuje warstwowo poniższe lokalizacje, w podanej kolejności, a każda kolejna warstwa nadpisuje klucze poprzedniej:
@@ -204,7 +224,7 @@ Brak wykrytych plików jest **stanem poprawnym** - program startuje z wartościa
 | `timing.horizon` | `"stop"` | Po osiągnięciu horyzontu `"stop"` kończy proces błędem, a `"restart"` rozpoczyna nową epokę planu. Inne wartości przywracają `"stop"` z ostrzeżeniem. Zobacz [Horyzont osi czasu](../../realizacja-zapytan/algorytm-przegladu-drzewa-zapytan.md#horyzont-osi-czasu). |
 | `timing.server_startup_wait_s` | `30` | Maksymalny czas oczekiwania `xqry --wait-server` na gotowość serwera. |
 | `timing.server_startup_poll_ms` | `100` | Interwał odpytywania podczas oczekiwania na start serwera. |
-| `timing.query_no_data_timeout_ms` | `10000` | Czas braku danych, po którym klient `xqry` uznaje serwer za martwy. |
+| `timing.query_no_data_timeout_ms` | `10000` | Czas bez nowego rekordu, po którym `xqry --select` kończy odbiór. Klient pyta wtedy serwer i rozróżnia brak jego odpowiedzi, odcięcie klienta oraz ciszę strumienia (→ [kody wyjścia xqry](xqry.md#kody-wyjścia)). Nie dotyczy `--jsonl`, które ma własny limit `--idle-timeout`. |
 | `scheduling.rt_priority` | `50` | Priorytet `SCHED_FIFO` w trybie `--realtime`; dopuszczalny zakres 1–99. |
 | `paths.lock_dir` | _(katalog tymczasowy systemu)_ | Katalog na pliki blokad instancji. Dla usług systemd zalecane `/var/run/retractor` lub `$XDG_RUNTIME_DIR`. Niepusta ścieżka musi być bezwzględna w każdej wczytywanej warstwie; względna zatrzymuje start z błędem ERROR zawierającym nazwę pliku i przyczynę, także w Release. Pusta wartość zachowuje domyślny katalog tymczasowy. Nie zmienia stałego katalogu `/tmp` blokad tożsamości IPC. |
 | `embedded.lenient_lock_dirs` | _(brak)_ | Czyta go tylko silnik osadzony ([API Python](../python-jupyter-api.md)), i tylko z jawnie wskazanego pliku konfiguracji. Lista bezwzględnych ścieżek katalogów blokad, w których dostępu odmawia wyłącznie trzymana blokada; inne katalogi są sprawdzane ściśle. Bez klucza taki łagodny tryb ma tylko systemowy katalog tymczasowy. Niepoprawny wpis daje `ConfigError`. `xretractor`, `xqry` i `xtrdb` nie używają tego klucza. |
@@ -257,7 +277,7 @@ xqry --server service --reset plan.rql
 
 Serwer parsuje i kompiluje całą treść, sprawdza zachowane pliki `.desc`, zgodność magazynów przy dyrektywie `ROTATION` oraz kolizje zasobów, rezerwuje nowy zestaw, a następnie przełącza plan na granicy slotu. Błędny składniowo, pusty albo niezgodny z planem deskryptor powoduje odmowę z przyczyną; poprzedni plan i plik startowy usługi pozostają bez zmian. Pusty plik resetu przywraca stan bezczynny. W instancji usługowej serwer próbuje również zapisać zaakceptowaną treść w pliku startowym usługi. Niepowodzenie zapisu jest logowane i nie zatrzymuje nowego planu, lecz po restarcie usługa może wrócić do poprzedniej treści. Odpowiedź `OK` na reset nie gwarantuje trwałości planu.
 
-Alternatywna ścieżka `xretractor nowy-plan.rql` wykrywa działającą jednostkę systemd, weryfikuje zestaw, magazyny, deskryptory i licznik rotacji **przed** atomowym nadpisaniem jej pliku startowego i zleceniem restartu. Odmowa z powodu planu kończy się kodem `EPROTO` (na Linuksie `71`), a z powodu środowiska kodem `EIO` (`5`); komunikat zawiera `nothing was changed`. Działająca usługa zachowuje plan i nie jest restartowana. Jawne wskazanie innej tożsamości przez `--name` albo `--autoname` oznacza zamiast tego start osobnej instancji.
+Alternatywna ścieżka `xretractor nowy-plan.rql` wykrywa działającą jednostkę systemd, weryfikuje zestaw, magazyny, deskryptory i licznik rotacji **przed** atomowym nadpisaniem jej pliku startowego i zleceniem restartu. Odmowa z powodu planu kończy się kodem `EPROTO` (na Linuksie `71`), a z powodu środowiska kodem `EIO` (`5`); komunikat zawiera `nothing was changed`. Działająca usługa zachowuje plan i nie jest restartowana. Inaczej jest, gdy zapis się powiedzie, a zawiedzie dopiero restart: plik startowy zawiera już nowy plan. Komunikaty i dalsze kroki opisuje [Dostarczenie planu do działającej usługi](../../realizacja-zapytan/bledy-wykonania.md#dostarczenie-planu-do-działającej-usługi). Jawne wskazanie innej tożsamości przez `--name` albo `--autoname` oznacza zamiast tego start osobnej instancji.
 
 Start, dostarczenie planu, reset i import ad hoc używają wspólnej kontroli magazynów przed zmianą planu. Sprawdzane są katalog `STORAGE` (musi istnieć także dla planu używającego wyłącznie `MEMORY`), zachowane profile i deskryptory, istnienie, rodzaje i prawa odczytu źródeł oraz możliwość otwarcia wyjściowych plików danych i odpowiednich `.shadow`. Kontrola otwarcia nie tworzy nowych plików. Niepoprawny `.desc` daje diagnostykę ze ścieżką, a błąd składni również z wierszem i kolumną. Deskryptory źródeł `DECLARE` są sprawdzane zawsze; przy starcie i resecie deskryptory wyników i substratów są sprawdzane, gdy dyrektywa `ROTATION` zachowuje ich pliki. Import ad hoc sprawdza deskryptory nowych strumieni także bez rotacji i dla `MEMORY`, ponieważ ich wcześniej nie usuwa.
 
