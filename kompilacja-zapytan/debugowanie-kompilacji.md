@@ -86,7 +86,7 @@ Plan jest uporządkowany topologicznie: każdy producent występuje przed strumi
 
 ### Plan zapytania w SVG
 
-Uruchom [`rql2svg`](../zalaczniki/opcje-wywolania/rql2svg.md) z wydania 0.1.15 w katalogu z plikiem `query.rql`. Program sam wywoła `xretractor query.rql -c` i zapisze rysunek w pliku `plan.svg`. Opcja `--cards` dodaje do węzłów karty z wyrażeniami pól.
+Uruchom [`rql2svg`](../zalaczniki/opcje-wywolania/rql2svg.md) z wydania 0.1.16 w katalogu z plikiem `query.rql`. Program sam wywoła `xretractor query.rql -c` i zapisze rysunek w pliku `plan.svg`. Opcja `--cards` dodaje do węzłów karty z wyrażeniami pól.
 
 ```bash
 rql2svg query.rql --cards --outfile plan.svg

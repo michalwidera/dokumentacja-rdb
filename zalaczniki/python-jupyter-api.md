@@ -1,6 +1,6 @@
 # API Python i Jupyter
 
-Ten rozdział opisuje API silnika osadzonego w pakiecie `retractordb` 0.1.15, wraz z kontraktem katalogu magazynu. [Instalację wheel i Jupyter](../instalacja-systemu/python-jupyter.md), [budowanie biblioteki](../instalacja-systemu/python-build.md) oraz [odbiór notebooków](notebook-acceptance.md) opisują osobne strony. [Historia C2/C3](embedded-integration-history.md) nie zastępuje tego kontraktu.
+Ten rozdział opisuje API silnika osadzonego w pakiecie `retractordb` 0.1.16, wraz z kontraktem katalogu magazynu. [Instalację wheel i Jupyter](../instalacja-systemu/python-jupyter.md), [budowanie biblioteki](../instalacja-systemu/python-build.md) oraz [odbiór notebooków](notebook-acceptance.md) opisują osobne strony. [Historia C2/C3](embedded-integration-history.md) nie zastępuje tego kontraktu.
 
 ## Role i zakres
 

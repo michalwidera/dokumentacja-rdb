@@ -4,21 +4,21 @@ Biblioteka osadzona wykonuje RQL wewnątrz Pythona, bez demona. Jej [kontrakt AP
 
 ## Instalacja z PyPI
 
-Koła Pythona dla [RetractorDB](https://retractordb.com/pl/) w wersji 0.1.15 są dostępne na [PyPI](https://pypi.org/project/retractordb/0.1.15/) i w [GitHub Releases](https://github.com/michalwidera/retractordb/releases/tag/v0.1.15). Polecenie `pip install retractordb` instaluje najnowszą zgodną wersję pakietu z biblioteką osadzoną `retractordb._core`. Możesz wykonywać zapytania bez kompilowania silnika i uruchamiania usługi. Programy wiersza poleceń, w tym `rql2svg`, zainstaluj osobno przez [instalator systemowy](https://retractordb.com/pl/install/).
+Koła Pythona dla [RetractorDB](https://retractordb.com/pl/) w wersji 0.1.16 są dostępne na [PyPI](https://pypi.org/project/retractordb/0.1.16/) i w [GitHub Releases](https://github.com/michalwidera/retractordb/releases/tag/v0.1.16). Polecenie `pip install retractordb` instaluje najnowszą zgodną wersję pakietu z biblioteką osadzoną `retractordb._core`. Możesz wykonywać zapytania bez kompilowania silnika i uruchamiania usługi. Programy wiersza poleceń, w tym `rql2svg`, zainstaluj osobno przez [instalator systemowy](https://retractordb.com/pl/install/).
 
-W katalogu projektu utwórz środowisko i zainstaluj wersję `0.1.15`. Opcja `--only-binary=retractordb` wymaga gotowego koła dla tej platformy i wersji Pythona.
+W katalogu projektu utwórz środowisko i zainstaluj wersję `0.1.16`. Opcja `--only-binary=retractordb` wymaga gotowego koła dla tej platformy i wersji Pythona.
 
 ```bash
 python3.12 -m venv .venv-rdb
 .venv-rdb/bin/python -m pip install --upgrade pip
-.venv-rdb/bin/python -m pip install --only-binary=retractordb 'retractordb==0.1.15' jupyterlab ipykernel
+.venv-rdb/bin/python -m pip install --only-binary=retractordb 'retractordb==0.1.16' jupyterlab ipykernel
 .venv-rdb/bin/python -c 'import retractordb._core; print(retractordb._core.__file__)'
 .venv-rdb/bin/python -m pip check
 ```
 
 `pip` wybiera koło pasujące do interpretera i platformy oraz instaluje NumPy (`numpy>=1.23`). PyTorch jest opcjonalny i nie jest instalowany domyślnie. Polecenie importu potwierdza obecność rozszerzenia, a nie tylko czystego klienta monitorowania.
 
-Wydanie `0.1.15` obejmuje sześć kół. W każdym z nich znajdziesz licencję projektu oraz noty licencyjne zależności silnika i modułu `_core` w katalogu `retractordb-0.1.15.dist-info/licenses/`.
+Wydanie `0.1.16` obejmuje sześć kół. W każdym z nich znajdziesz licencję projektu oraz noty licencyjne zależności silnika i modułu `_core` w katalogu `retractordb-0.1.16.dist-info/licenses/`.
 
 | Platforma | Minimalna glibc | Warianty CPython |
 | --- | --- | --- |
@@ -31,15 +31,15 @@ PyTorch instaluj zgodnie z własnym CPU/CUDA. Nie jest wymagany do wykonania pla
 
 ## Gotowy wheel z GitHub Releases
 
-Alternatywnie pobierz plik `.whl` z [wydania v0.1.15](https://github.com/michalwidera/retractordb/releases/tag/v0.1.15) albo z [listy plików na PyPI](https://pypi.org/project/retractordb/0.1.15/#files). Zachowaj pełną nazwę, SHA-256 i informację o rewizji źródeł z procesu budowy. Koła tego wydania na GitHub i PyPI mają te same nazwy i sumy SHA-256.
+Alternatywnie pobierz plik `.whl` z [wydania v0.1.16](https://github.com/michalwidera/retractordb/releases/tag/v0.1.16) albo z [listy plików na PyPI](https://pypi.org/project/retractordb/0.1.16/#files). Zachowaj pełną nazwę, SHA-256 i informację o rewizji źródeł z procesu budowy. Koła tego wydania na GitHub i PyPI mają te same nazwy i sumy SHA-256.
 
 Poniższe polecenia pobierają koło dla Linuksa x86_64 i CPythona 3.12+ oraz sprawdzają jego sumę SHA-256. Uruchom je w katalogu projektu. Jeśli suma się nie zgadza, przerwij instalację.
 
 ```bash
 python3.12 -m venv .venv-rdb
 .venv-rdb/bin/python -m pip install 'numpy>=1.23' jupyterlab ipykernel
-RDB_WHEEL="retractordb-0.1.15-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
-curl -fLO "https://github.com/michalwidera/retractordb/releases/download/v0.1.15/$RDB_WHEEL"
+RDB_WHEEL="retractordb-0.1.16-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+curl -fLO "https://github.com/michalwidera/retractordb/releases/download/v0.1.16/$RDB_WHEEL"
 printf '%s  %s\n' \
   '6729ebc6a67610de85e39dc6f988f14beb64dec6ba251fac0a98489704d14208' "$RDB_WHEEL" \
   | sha256sum --check &&
@@ -61,19 +61,19 @@ Kernel i rozszerzenie muszą używać zgodnej wersji Pythona. Można jawnie zare
 .venv-rdb/bin/jupyter lab
 ```
 
-W Jupyter wybierz „RetractorDB wheel”. Rejestracja powyżej jest świadomą zmianą konfiguracji użytkownika; skrypt lokalnych profili poniżej umieszcza kernel we własnym venv zamiast rejestrować go globalnie. Notebooki w repozytorium kodu to [`j0_storage.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.15/api/python/notebooks/j0_storage.ipynb), [`j1_engine.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.15/api/python/notebooks/j1_engine.ipynb) i [`colab_quickstart.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.15/api/python/notebooks/colab_quickstart.ipynb).
+W Jupyter wybierz „RetractorDB wheel”. Rejestracja powyżej jest świadomą zmianą konfiguracji użytkownika; skrypt lokalnych profili poniżej umieszcza kernel we własnym venv zamiast rejestrować go globalnie. Notebooki w repozytorium kodu to [`j0_storage.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.16/api/python/notebooks/j0_storage.ipynb), [`j1_engine.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.16/api/python/notebooks/j1_engine.ipynb) i [`colab_quickstart.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.16/api/python/notebooks/colab_quickstart.ipynb).
 
 ## Google Colab
 
 Do zwykłej instalacji pakietu w nowym runtime wystarczy komórka:
 
 ```python
-%pip install --only-binary=retractordb retractordb==0.1.15
+%pip install --only-binary=retractordb retractordb==0.1.16
 import retractordb._core
 print(retractordb._core.__file__)
 ```
 
-Pełny [`colab_quickstart.ipynb` otwórz w Colabie](https://colab.research.google.com/github/michalwidera/retractordb/blob/v0.1.15/api/python/notebooks/colab_quickstart.ipynb). Jego komórka instalacyjna nadal wymaga pliku `.whl` albo bezpośredniego URL, nie nazwy pakietu PyPI. Pobierz zgodne koło z wydania `v0.1.15`, prześlij je przez panel Files do `/content/` i ustaw `WHEEL` w pierwszej komórce kodu na ścieżkę; możesz też podać URL koła z GitHub Releases. Ustaw także `SOURCE_COMMIT` na pełne SHA podane w logu budowy. Notebook instaluje samo koło z `--no-deps`, porównuje wersje NumPy/torch przed i po, mierzy osobno pobranie, instalację i import oraz zapisuje `rdb-acceptance.json`.
+Pełny [`colab_quickstart.ipynb` otwórz w Colabie](https://colab.research.google.com/github/michalwidera/retractordb/blob/v0.1.16/api/python/notebooks/colab_quickstart.ipynb). Jego komórka instalacyjna nadal wymaga pliku `.whl` albo bezpośredniego URL, nie nazwy pakietu PyPI. Pobierz zgodne koło z wydania `v0.1.16`, prześlij je przez panel Files do `/content/` i ustaw `WHEEL` w pierwszej komórce kodu na ścieżkę; możesz też podać URL koła z GitHub Releases. Ustaw także `SOURCE_COMMIT` na pełne SHA podane w logu budowy. Notebook instaluje samo koło z `--no-deps`, porównuje wersje NumPy/torch przed i po, mierzy osobno pobranie, instalację i import oraz zapisuje `rdb-acceptance.json`.
 
 Asercje NumPy sprawdzają sygnał przed i po treningu. Bez torch komórki ML jawnie pomijają trening; z torch używają CUDA, gdy jest dostępna, albo CPU. T4 używa fp16 z GradScaler; natywne bf16 jest wybierane, gdy runtime zgłasza jego obsługę. Nie zakładaj, że dowolny GPU został odebrany. Wersje i konieczność restartu obserwuje się w danym runtime; lokalny kontener nie potwierdza zachowania Colaba. Pełny [protokół odbioru](../zalaczniki/notebook-acceptance.md) oddziela oba rodzaje dowodów.
 
@@ -91,7 +91,7 @@ scripts/jupyter-env.sh user
 .venv-jupyter-user-cpu/bin/rdb-jupyter api/python/notebooks
 
 scripts/jupyter-env.sh user --wheel \
-  build/wheelhouse/retractordb-0.1.15-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl \
+  build/wheelhouse/retractordb-0.1.16-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl \
   --venv .venv-jupyter-wheel
 .venv-jupyter-wheel/bin/rdb-jupyter api/python/notebooks
 ```
