@@ -103,3 +103,9 @@ ok
 . print
 ...
 ```
+
+Do nazwy bazowej `xtrdb` dobiera pozostałe pliki tej samej sesji: `pomiar.meta.old1` oraz, jeśli istnieją, `pomiar.shadow.old1` i `pomiar.meta.shadow.old1`. Dla strumienia z `RETENTION` są to segmenty `pomiar_segment_<n>.old1`. Archiwum pokazuje więc te same rekordy, znaczniki `NULL` i nadpisania co magazyn przed rotacją.
+
+Archiwum jest otwierane tylko do odczytu, a `xtrdb` nie tworzy, nie zmienia i nie usuwa przy nim żadnego pliku. Numer bez plików archiwum kończy `open` odmową. Gdy brakuje `pomiar.meta.old1` albo opisuje on inną liczbę rekordów niż dane, `xtrdb` wypisuje [ostrzeżenie](../../zalaczniki/opcje-wywolania/xtrdb.md#indeks-meta-niezgodny-z-danymi).
+
+Wydania do 0.1.16 włącznie szukają indeksu pod nazwą `pomiar.old1.meta`. Wszystkie pola `NULL` archiwum czytają się w nich jako zero, segmenty `RETENTION` jako pusty magazyn, a w katalogu zostają zbędne pliki, np. `pomiar.old1.meta` i `pomiar.old1.shadow`. Można je usunąć, jeśli w tych wydaniach nic do archiwum nie zapisano.

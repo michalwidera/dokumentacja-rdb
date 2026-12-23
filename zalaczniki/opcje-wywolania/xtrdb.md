@@ -83,7 +83,7 @@ write [n]                       from payload send record to database
 | Polecenie           | Opis                                                             |
 | ------------------- | ---------------------------------------------------------------- |
 | `exit`, `quit`, `q` | Zakończ narzędzie. Zapisane rekordy pozostają na dysku, o ile nie włączono usuwania przez `rox`; zmiany wyłącznie w buforze payload nie są automatycznie zapisywane. |
-| `quitdrop`, `qd`    | Zakończ i usuń otwarte pliki artefaktu (dane, `.desc`, `.meta`). Plik danych wskazany przez `REF` z `.desc` poza katalogiem magazynu i `storage.ref_dirs` zostaje - usuwany jest tylko `.desc`. |
+| `quitdrop`, `qd`    | Zakończ i usuń otwarte pliki artefaktu (dane, `.desc`, `.meta`). Plik danych wskazany przez `REF` z `.desc` poza katalogiem magazynu i `storage.ref_dirs` zostaje - usuwany jest tylko `.desc`. Archiwum rotacji zostaje bez zmian, razem z `.desc`. |
 
 ---
 
@@ -110,6 +110,8 @@ Jeśli plik `.desc` istnieje - schemat jest z niego odczytany. Jeśli nie istnie
 Jeśli otwarcie pliku danych nie powiedzie się, `open` wypisuje przyczynę (np. `cannot open output file`) i pozostawia magazyn nieotwarty, zamiast kończyć proces. Gdy próba utworzyła nowy `.desc`, a otwarcie danych zawiodło, plik deskryptora jest usuwany. Po usunięciu przyczyny można ponowić `open`.
 
 Pole `REF` w istniejącym `.desc` wskazuje plik danych i może prowadzić poza katalog ustawiony poleceniem `storage` - tak silnik opisuje zewnętrzne źródła `BINFILE`, `TEXTFILE` i `DEVICE`, które `xtrdb` czyta bez ograniczeń. Magazynu zapisywalnego (`DEFAULT`, `DIRECT`, `POSIX` i pozostałe) z `REF` poza tym katalogiem `open` nie otwiera: kończy się odmową z nazwą `.desc` i pliku, zanim plik zostanie utworzony. Taki zapis dopuszcza klucz `storage.ref_dirs` konfiguracji TOML - lista bezwzględnych ścieżek katalogów, w których `REF` z `.desc` może umieścić plik danych (patrz [opcje xretractor](xretractor.md#plik-konfiguracyjny-toml)). Niepoprawny wpis tej listy zatrzymuje start `xtrdb` błędem `Configuration error: storage.ref_dirs …`. `REF` podany w schemacie `open nazwa { … }` jest decyzją operatora i nie podlega temu ograniczeniu.
+
+Nazwa zakończona na `.old<N>`, np. `open pomiar.old1`, otwiera [archiwum rotacji](../../architektura-systemu-przetwarzania-danych/format-zapisu-danych/rotacja.md#otwieranie-pliku-rotowanego-w-xtrdb) razem z jego indeksem i plikami cienia. Archiwum służy tylko do odczytu: `write`, `append`, `purge`, `rox` i `quitdrop` odmawiają, a `xtrdb` nie tworzy ani nie zmienia przy nim żadnego pliku.
 
 Tablicowe typy pól: `STRING name[8]` oznacza pole tekstowe o długości 8 bajtów (array multiplicity = 8).
 
@@ -140,6 +142,20 @@ Udane `write N` lub `append` ustawia stan payloadu na `stored`. Próba `append` 
 Błędy zapisu zwracane przez warstwę magazynu, w tym błędy wejścia/wyjścia, również ustawiają stan `error`: `write` wypisuje `write: ...`, a `append` - `append: ...`; terminal nadal przyjmuje kolejne polecenia. Skrypt wsadowy powinien sprawdzać diagnostykę i stan payloadu, ponieważ kod zakończenia procesu 0 nie potwierdza powodzenia każdej komendy.
 
 Kontrakt stanu zapisu i odmowy dopisania sprawdza test integracyjny `it_xtrdb_write_status-run`.
+
+### Indeks `.meta` niezgodny z danymi
+
+Przy otwarciu `xtrdb` porównuje liczbę rekordów w pliku danych z liczbą rekordów opisanych w `.meta`. Różnica pojawia się, gdy `.meta` usunięto, ucięto albo nie skopiowano razem z danymi. Zostawia ją też proces zabity między zapisem rekordu a wpisem w indeksie; brakuje wtedy opisu jednego rekordu. `xtrdb` wypisuje na `stderr` ostrzeżenie z obiema liczbami:
+
+```text
+warning: 'pomiar' holds 40 record(s), but its index 'pomiar.meta' describes 30; NULL markers may be missing or misplaced, and writes are refused until purge
+```
+
+Odczyt działa dalej, a kod wyjścia pozostaje równy `0`. Rekord, którego indeks nie opisuje, jest pokazywany bez znaczników `NULL`, więc zero może być wtedy polem `NULL`. `write` i `append` odmawiają, bo dopisany rekord dostałby znaczniki innego rekordu. Zapis przywraca `purge`, które usuwa wszystkie rekordy, albo odtworzenie właściwego `.meta` z kopii.
+
+Dla strumienia `VOLATILE` ostrzeżenia nie ma: jego dane nigdy nie trafiają na dysk, a zachowany `.meta` można obejrzeć poleceniem `meta`. Dopisywanie do niego również wymaga `purge`.
+
+Wydania do 0.1.16 włącznie nie porównują tych liczb: bez ostrzeżenia pokazują `NULL` jako zero i przyjmują zapis.
 
 ---
 
@@ -207,7 +223,7 @@ Kod wyjścia mówi tylko, czy sesja się rozpoczęła. Wartości podano dla Linu
 | `unrecognised option '...'` | `EINTR` (`4`) | Nieznana opcja wywołania. |
 | `Descriptor not found: ...`, `Descriptor does not parse: ...` | `0` | `--storagemap` nie znalazło pliku `.desc` albo nie potrafi go odczytać. |
 
-Po rozpoczęciu sesji błąd polecenia nie kończy programu ani nie zmienia kodu wyjścia, który pozostaje równy `0`. Skrypt musi więc sprawdzać treść wyjścia i wynik `status`. Komunikaty trafiają na stdout, poza `field not found`, które trafia na `stderr`.
+Po rozpoczęciu sesji błąd polecenia nie kończy programu ani nie zmienia kodu wyjścia, który pozostaje równy `0`. Skrypt musi więc sprawdzać treść wyjścia i wynik `status`. Komunikaty trafiają na stdout, poza `field not found` i ostrzeżeniem o niezgodnym indeksie, które trafiają na `stderr`.
 
 | Komunikat polecenia | Przyczyna | Co zrobić |
 | --- | --- | --- |
@@ -221,6 +237,11 @@ Po rozpoczęciu sesji błąd polecenia nie kończy programu ani nie zmienia kodu
 | `open: storage: unsupported storage type '...' - expected one of ...` | Nazwa podana w `policy` albo w polu `TYPE` nie jest znanym profilem. | Użyj jednej z nazw wymienionych w komunikacie. |
 | `open: cannot open output file '...': ...` | Magazyn wynikowy jest otwierany do zapisu, także gdy chcesz go tylko przejrzeć. `Permission denied` oznacza brak prawa zapisu, a `Too many levels of symbolic links` dowiązanie w miejscu pliku danych. | Pracuj na kopii plików, do której masz prawo zapisu. Dowiązanie zastąp zwykłym plikiem. |
 | `open: Bitset size ... exceeds remaining buffer (... bytes) in ...` | Plik `.meta` zawiera uszkodzony wpis. | Przywróć `.meta` z kopii. Nie usuwaj go: `open` utworzy pusty indeks, a informacja o wartościach `NULL` i przerwach przepadnie. |
+| `warning: '...' holds N record(s), but its index '...' describes M; ...` | Plik `.meta` opisuje inną liczbę rekordów niż plik danych. | Odczyt jest możliwy, ale znaczniki `NULL` mogą być błędne. Przywróć `.meta` z kopii; patrz [indeks niezgodny z danymi](#indeks-meta-niezgodny-z-danymi). |
+| `append: storage: '...' holds N record(s), ...; purge the storage to write again` | Zapis do magazynu z niezgodnym indeksem. To samo dotyczy `write: ...`. | Przywróć `.meta` z kopii albo wykonaj `purge`, jeśli rekordy nie są już potrzebne. |
+| `append: storage: '...' is a rotation archive, which is read-only`, `rox: a rotation archive is read-only` | Zmiana archiwum `.old<N>`. To samo dotyczy `write: ...`, `purge: ...` i `quitdrop`. | Aby zmienić dane, skopiuj pliki archiwum pod nazwy bez `.old<N>`. |
+| `open: cannot open output file '....old<N>': No such file or directory`, `open: groupFile: no retention segments of archive '...'` | Nie ma archiwum o tym numerze. | Listę archiwów pokazuje `xtrdb -s nazwa`. |
+| `open: storage: '...' cannot be opened - a ... stream has no rotation archives` | Strumienie `VOLATILE` i źródła deklarowane nie podlegają rotacji. | Otwórz strumień pod jego nazwą, bez `.old<N>`. |
 | `meta file not found: ...` | Magazyn nie ma pliku `.meta`. Dla źródła deklarowanego to stan poprawny. | Dla magazynu wynikowego sprawdź katalog `storage` i kompletność skopiowanych plików. |
 | `warning: unexpected meta payload alignment`, `truncated entry at index: ...` | `metaraw` znalazło na końcu pliku `.meta` niepełny wpis, zwykle po przerwanym zapisie. | Wcześniejsze wpisy są poprawne i nadal używane. Porównaj liczbę rekordów z `meta` i `size`. |
 | `field not found` | `setpos` nie obsługuje typu tego pola, np. `FLOAT`, `UINT` lub `RATIONAL`. Pole istnieje, ale wartość nie została zapisana, mimo że `status` pokazuje `changed`. | Użyj `set nazwa wartość`. |
@@ -259,7 +280,7 @@ $ xtrdb
 .quit
 ```
 
-Zrzut nie ma też pliku `.meta`, więc polecenia `meta` i `metaraw` nie mają w nim czego pokazać. Znaczy to, że wypisane wartości są wszystkim, co plik niesie: zero w zrzucie może być prawdziwym zerem, polem `NULL` albo rekordem, którego silnik nie miał, a przerwa w transmisji nie ma tam żadnego znacznika. Kontrakt zrzutu opisuje [Realizacja alarmowania](../../realizacja-zapytan/realizacja-alarowania.md#kontrakt-zrzutu-same-wartości-bez-null-i-bez-przerw).
+Zrzut nie ma też pliku `.meta`, więc polecenia `meta` i `metaraw` nie mają w nim czego pokazać, a `open` wypisuje [ostrzeżenie o niezgodnym indeksie](#indeks-meta-niezgodny-z-danymi). Znaczy to, że wypisane wartości są wszystkim, co plik niesie: zero w zrzucie może być prawdziwym zerem, polem `NULL` albo rekordem, którego silnik nie miał, a przerwa w transmisji nie ma tam żadnego znacznika. Kontrakt zrzutu opisuje [Realizacja alarmowania](../../realizacja-zapytan/realizacja-alarowania.md#kontrakt-zrzutu-same-wartości-bez-null-i-bez-przerw).
 
 ### Skrypt wsadowy
 

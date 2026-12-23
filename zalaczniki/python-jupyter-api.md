@@ -101,7 +101,7 @@ Otwieranie `Storage` tworzy pusty indeks `.meta`, jeśli magazyn wynikowy go nie
 | `Descriptor` | Sekwencja `Field`; `size_bytes` pomija pola konfiguracyjne, `flat_element_count` liczy elementy danych |
 | `Field` | Właściwości `name`, `length`, `array_count`, `type` (`FieldType`) |
 | Metody deskryptora | `has_field`, `field_index`, `byte_offset`, `field_type_name`, `storage_policy` |
-| `Storage(qry_id, file_name, storage_param="", storage_type="DEFAULT", lock_dir="", config="")` | Otwiera istniejący magazyn offline, bez kompilowania planu |
+| `Storage(qry_id, file_name, storage_param="", storage_type="DEFAULT", lock_dir="", config="")` | Otwiera istniejący magazyn offline, bez kompilowania planu. W wydaniach po 0.1.16 `file_name` zakończone na `.old<N>` otwiera [archiwum rotacji](../architektura-systemu-przetwarzania-danych/format-zapisu-danych/rotacja.md) bez zmiany jego plików, a `UserWarning` podaje obie liczby, gdy indeks `.meta` opisuje inną liczbę rekordów niż dane; pole `NULL` może wtedy wrócić jako zwykła wartość |
 | `Storage.descriptor`, `record_count`, `is_declared`, `closed` | Schemat, licznik, rodzaj źródła i stan uchwytu |
 | `Storage.read(i)`, `storage[i]`, `len(storage)` | Kopia rekordu lub liczba rekordów; ujemny indeks od końca |
 | `Storage.close()` i context manager | Zamyka magazyn, indeks i blokadę katalogu; odczyt po zamknięciu jest odrzucany |
