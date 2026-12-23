@@ -427,6 +427,8 @@ _Rys. 18. Mechanizm lazy overwrite - nadpisywanie ostatniego wpisu .meta_
 
 Dzięki temu plik `.meta` rośnie wyłącznie przy **zmianie wzorca null** - nie przy każdym rekordzie. Przy ciągłym napływie jednorodnych danych plik ma stały rozmiar niezależnie od liczby rekordów.
 
+Strumień z `RETENTION` albo `VOLATILE` trzyma tylko najnowsze rekordy, więc jego indeks ma stałą granicę także wtedy, gdy wzorzec zmienia się co rekord. Wpisy rekordów, których magazyn już nie ma, silnik scala co pewien czas w jeden wpis z ich łączną liczbą i wzorcem samych `NULL`. Numeracja się nie zmienia: `meta` w `xtrdb` nadal podaje liczbę wszystkich zapisanych rekordów. Znaczniki przerw sprzed scalonych rekordów znikają razem z nimi. Wydania do 0.1.16 włącznie nie scalają wpisów i tam plik rośnie bez końca.
+
 ### Persystencja i odtwarzanie stanu
 
 Po restarcie procesu nowy obiekt `metaData` wczytuje plik przez `loadIndex()` (sekwencja na Rys. 19):
@@ -437,6 +439,8 @@ Po restarcie procesu nowy obiekt `metaData` wczytuje plik przez `loadIndex()` (s
 4. Wyznacza `committedRecordCount_` jako sumę `recordCount` wszystkich niegapowych wpisów w pliku.
 
 Otwarcie nie zmienia istniejącego pliku `.meta`, podobnie jak zamknięcie magazynu bez zapisu. Niepełny wpis na końcu pliku, ślad przerwanego zapisu, jest pomijany przy odczycie i znika z pliku przy pierwszym zapisie.
+
+Nieudany zapis indeksu, np. przy pełnym dysku, nie zatrzymuje silnika. W dzienniku pojawia się wtedy wpis ERROR `misses its latest entry after a failed write`, a komplet wpisów zostaje w pamięci. Następny zapis, a najpóźniej zamknięcie magazynu, usuwa z pliku urwany wpis i dopisuje brakujące. Jeśli miejsca zabraknie aż do końca pracy, w pliku nie będzie ostatnich wpisów. Tak samo działa `.meta.shadow`.
 
 ```mermaid
 sequenceDiagram

@@ -22,6 +22,7 @@
     * [Wyrażenia pól i funkcje skalarne](konstrukcja-jezyka-zapytan/polecenie-select/wyrazenia-pol-i-funkcje-skalarne.md)
     * [Sekwencjonowanie operacji sumowania](konstrukcja-jezyka-zapytan/polecenie-select/sekwencjonowanie-operacji-sumowania.md)
     * [Sekwencjonowanie operacji przeplotu](konstrukcja-jezyka-zapytan/polecenie-select/sekwencjonowanie-operacji-przeplotu.md)
+    * [Klauzula FILE](konstrukcja-jezyka-zapytan/polecenie-select/klauzula-file.md)
     * [Klauzula VOLATILE](konstrukcja-jezyka-zapytan/polecenie-select/klauzula-volatile.md)
     * [Typy STORAGE](konstrukcja-jezyka-zapytan/polecenie-select/typy-storage.md)
     * [Operatory agregujące](konstrukcja-jezyka-zapytan/polecenie-select/operatory-agregujace.md)
