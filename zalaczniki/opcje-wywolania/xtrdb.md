@@ -55,11 +55,11 @@ help|h                          show this help
 append                          append payload to database
 cap [value]                     set device stream backread capacity
 desc|descc                      show schema (descc: compact single-line)
-dropfile [file1] [file2] ... }  remove listed file(s), end with }
+dropfile [file1] [file2] ... }  remove listed file(s), end with } on the same line
 dump                            show payload memory
-getpos [position]               show payload field value
+getpos [position]               show payload value, array elements have own positions
 hex|dec                         type of input/output of byte/number fields
-input [[field][value]]          fill payload
+input [[field][value]]          fill payload, all fields; pairs may continue on next lines
 list|rlist [count]              print first records
 meta                            show meta index (null patterns) for open db
 metaraw                         show internal meta file structure
@@ -70,11 +70,30 @@ purge                           remove all records from database
 read|rread [n]                  read record from database into payload
 rox                             remove on exit flip (data, .desc, .meta)
 set [field][value]              set payload field value
-setpos [position][number value] set payload field number value
+setpos [position][value]        set payload value, array elements have own positions
 size                            show database size in records
 status                          show current payload status
 write [n]                       from payload send record to database
 ```
+
+### Argumenty poleceń
+
+Argumenty stoją w tej samej linii co polecenie. Do następnych linii mogą przejść tylko schemat w `open` i kolejne pary w `input`.
+
+Gdy argumentu brakuje albo jest błędny, `xtrdb` wypisuje komunikat z nazwą polecenia, pomija resztę linii i czyta następną. Rekordy, bufor payload i wynik `status` pozostają bez zmian:
+
+```text
+.set b 300
+set: '300' is not a valid BYTE value
+.write abc
+write: 'abc' is not a valid record number
+```
+
+Odmowa `open` zamyka też otwarty wcześniej magazyn, więc kolejne polecenia odpowiadają `unconnected`.
+
+> **⚠️ Ostrzeżenie** Po odmowie skrypt działa dalej. `append` lub `write` po odrzuconym `set` zapisze poprzednią zawartość bufora, dlatego w skrypcie, który zmienia dane, sprawdź treść wyjścia.
+
+Wydania do 0.1.16 włącznie nie sprawdzają argumentów. Słowo podane zamiast liczby kończy w nich sesję bez komunikatu i z kodem `0`, a `write abc` nadpisuje przedtem rekord 0. Zbyt duża liczba dla pola `BYTE` jest obcinana (`300` daje `44`), brakujący argument jest brany z następnej linii, a `dropfile` bez `}` usuwa także pliki nazwane w kolejnych poleceniach.
 
 ---
 
@@ -135,7 +154,7 @@ Przykłady:
 | `append`  | Dołącz bieżący payload jako nowy rekord na końcu pliku.    |
 | `purge`   | Usuń wszystkie rekordy z pliku (skróć plik do 0 rekordów). |
 
-Indeks poza zakresem magazynu wynikowego, także pustego, jest odrzucany przed odczytem: `read` i `rread` wypisują `record out of range - read command`, pozostawiając payload i jego poprzedni stan bez zmian. `list` i `rlist` wypisują `record out of range - list command` i przechodzą do następnego indeksu. Jeżeli sprawdzenie zakresu przepuści żądanie, ale sam odczyt zwróci brak rekordu lub błąd, stan payloadu zmienia się na `error`; `list` i `rlist` wypisują wtedy `fetch error`. Źródła deklarowane (`BINFILE`, `TEXTFILE`, `DEVICE`) czyta się wyłącznie kolejno: każde `rread 0` pobiera następny rekord, a `read` i `list` odmawiają odczytu wskazanej pozycji i ustawiają stan `error`. Stan można sprawdzić poleceniem `status`.
+Indeks ujemny albo poza zakresem magazynu wynikowego, także pustego, jest odrzucany przed odczytem: `read` i `rread` wypisują `record out of range - read command`, pozostawiając payload i jego poprzedni stan bez zmian. Gdy rekordów jest mniej niż `N`, `list` i `rlist` wypisują wszystkie, a po nich raz `record out of range - list command`. Jeżeli sprawdzenie zakresu przepuści żądanie, ale sam odczyt zwróci brak rekordu lub błąd, stan payloadu zmienia się na `error`; `list` i `rlist` wypisują wtedy `fetch error`. Źródła deklarowane (`BINFILE`, `TEXTFILE`, `DEVICE`) czyta się wyłącznie kolejno: każde `rread 0` pobiera następny rekord, a `read` i `list` odmawiają odczytu wskazanej pozycji i ustawiają stan `error`. Stan można sprawdzić poleceniem `status`.
 
 Udane `write N` lub `append` ustawia stan payloadu na `stored`. Próba `append` do zadeklarowanego źródła `BINFILE`, `TEXTFILE` albo `DEVICE`, które obsługuje tylko odczyt, ustawia stan `error`: dane źródła i liczba jego rekordów pozostają bez zmian, a `xtrdb` nadal przyjmuje polecenia. Stan payloadu raportowany przez `status` jest oddzielny od kodu zakończenia procesu; taka odmowa nie wymusza zakończenia z błędem.
 
@@ -178,12 +197,27 @@ Wydania do 0.1.16 włącznie nie porównują tych liczb: bez ostrzeżenia pokazu
 
 | Polecenie          | Opis                                                                               |
 | ------------------ | ---------------------------------------------------------------------------------- |
-| `set pole wartość` | Ustaw pole o podanej nazwie w buforze payload.                                     |
-| `setpos N wartość` | Ustaw pole o indeksie N (0-based) w buforze payload.                               |
-| `getpos N`         | Wypisz wartość pola o indeksie N z bieżącego payload.                              |
-| `input`            | Interaktywne wypełnienie payload - wpisz wartości po kolei dla każdego pola.       |
+| `set pole wartość` | Ustaw pole o podanej nazwie w buforze payload. Pole tablicowe wymaga wartości wszystkich elementów, np. `set v 8 9 10`. |
+| `setpos N wartość` | Ustaw element o pozycji N w buforze payload.                                       |
+| `getpos N`         | Wypisz wartość elementu o pozycji N z bieżącego payload, zawsze dziesiętnie.       |
+| `input`            | Ustaw wszystkie pola naraz: `input pole wartość pole wartość ...`. Kolejne pary mogą stać w następnych liniach. Bufor zmienia się dopiero wtedy, gdy wszystkie są poprawne. |
 | `status`           | Wypisz stan payload: `clean`, `fetched`, `changed`, `stored`, `error`.                      |
-| `hex` / `dec`      | Przełącz format wejścia/wyjścia pól liczbowych między szesnastkowym a dziesiętnym. |
+| `hex` / `dec`      | Przełącz format wejścia/wyjścia pól `BYTE`, `INTEGER`, `UINT` i `RATIONAL` między szesnastkowym a dziesiętnym. Numery rekordów i pozycje są zawsze dziesiętne. |
+
+Pozycja to numer elementu w rekordzie, liczony od 0. Pole tablicowe zajmuje tyle pozycji, ile ma elementów, a `STRING` jedną. W schemacie `{ INTEGER a INTEGER v[3] STRING s[8] INTEGER z }` pole `a` ma pozycję 0, elementy `v` pozycje 1-3, `s` pozycję 4, a `z` pozycję 5.
+
+### Zapis wartości
+
+Wartość jest jednym słowem w zapisie typu pola i musi mieścić się w jego zakresie. Reguła jest wspólna dla `set`, `setpos` i `input`.
+
+| Typ pola | Poprawny zapis | Przykłady odrzucane |
+| --- | --- | --- |
+| `BYTE`, `INTEGER`, `UINT` | Liczba całkowita, np. `-7`. Po `hex` szesnastkowa, także z przedrostkiem, np. `0x1F`. | `1.5`, `12abc`, `256` dla `BYTE`, `-1` dla `UINT` |
+| `RATIONAL` | `licznik/mianownik`, np. `-3/4`. Po `hex` obie liczby są szesnastkowe. | `5`, `1/0` |
+| `FLOAT`, `DOUBLE` | Liczba dziesiętna z kropką lub wykładnikiem, np. `1.5` albo `2e-3`. | `1,5`, `nan`, `inf`, `1e39` dla `FLOAT` |
+| `STRING` | Słowo bez spacji. Znaki ponad długość pola są pomijane. | brak |
+
+W wydaniach do 0.1.16 włącznie `setpos` ustawia tylko pola `BYTE`, `INTEGER`, `DOUBLE` i `STRING`, a `getpos` nie wypisuje pól `UINT` i `RATIONAL`. Pozycja spoza rekordu albo stojąca za polem tablicowym może tam zakończyć program komunikatem `FATAL: descriptor: no field named ''`.
 
 ---
 
@@ -203,8 +237,8 @@ Wydania do 0.1.16 włącznie nie porównują tych liczb: bez ostrzeżenia pokazu
 | Polecenie            | Opis                                                                                     |
 | -------------------- | ---------------------------------------------------------------------------------------- |
 | `rox`                | Przełącz flagę „remove on exit" - po zakończeniu narzędzia usuwa dane, `.desc`, `.meta`; plik danych spoza katalogu magazynu i `storage.ref_dirs` zostaje jak przy `quitdrop`. |
-| `cap N`              | Ustaw pojemność bufora cofania (backread) dla urządzeń strumiennych.                     |
-| `dropfile f1 f2 … }` | Usuń wymienione pliki. Lista kończy się tokenem `}`.                                     |
+| `cap N`              | Ustaw pojemność bufora cofania (backread) dla urządzeń strumiennych, od 0 do 65536.      |
+| `dropfile f1 f2 … }` | Usuń wymienione pliki. Listę kończy `}` w tej samej linii, oddzielone spacją; bez niego `dropfile` niczego nie usuwa. |
 | `echo tekst`         | Wypisz tekst na terminal (przydatne w skryptach).                                        |
 | `system polecenie`   | Wywołaj polecenie powłoki.                                                               |
 | `#` lub `rem`        | Linia komentarza (ignorowana). `#` nie wypisuje nawet promptu.                           |
@@ -223,13 +257,20 @@ Kod wyjścia mówi tylko, czy sesja się rozpoczęła. Wartości podano dla Linu
 | `unrecognised option '...'` | `EINTR` (`4`) | Nieznana opcja wywołania. |
 | `Descriptor not found: ...`, `Descriptor does not parse: ...` | `0` | `--storagemap` nie znalazło pliku `.desc` albo nie potrafi go odczytać. |
 
-Po rozpoczęciu sesji błąd polecenia nie kończy programu ani nie zmienia kodu wyjścia, który pozostaje równy `0`. Skrypt musi więc sprawdzać treść wyjścia i wynik `status`. Komunikaty trafiają na stdout, poza `field not found` i ostrzeżeniem o niezgodnym indeksie, które trafiają na `stderr`.
+Po rozpoczęciu sesji błąd polecenia nie kończy programu ani nie zmienia kodu wyjścia, który pozostaje równy `0`. Skrypt musi więc sprawdzać treść wyjścia i wynik `status`. Komunikaty trafiają na stdout, poza ostrzeżeniem o niezgodnym indeksie, które trafia na `stderr`.
 
 | Komunikat polecenia | Przyczyna | Co zrobić |
 | --- | --- | --- |
 | `unconnected` | Polecenie wymaga otwartego magazynu, a żaden nie jest otwarty. | Wykonaj `open`. W skrypcie szukaj wcześniejszej odmowy `open: ...`, bo po niej każde kolejne polecenie odpowiada w ten sposób. |
-| `?` | Nieznane polecenie. Pojawia się też, gdy schemat podano dla magazynu, który ma już `.desc`, albo gdy `set` lub `setpos` nie przyjęły wartości: nieodczytane słowa są wtedy traktowane jak polecenia. | Sprawdź pisownię; dla istniejącego magazynu użyj samego `open nazwa`. |
-| `unrecognized or missing file:...` | Po `open` zabrakło nazwy pliku. | Podaj nazwę przed klamrą schematu. |
+| `?` | Nieznane polecenie. Pojawia się też, gdy schemat podano dla magazynu, który ma już `.desc`: słowa schematu są wtedy traktowane jak polecenia. | Sprawdź pisownię; dla istniejącego magazynu użyj samego `open nazwa`. |
+| `<polecenie>: missing ...` | W linii polecenia zabrakło argumentu, np. `set: missing BYTE value` albo `read: missing record number`. | Dopisz argument w tej samej linii. |
+| `<polecenie>: '...' is not a valid ...` | Słowo nie jest liczbą dziesiętną (`record number`, `number of records`, `capacity`, `position`) albo wartością typu pola (`BYTE value`). | Popraw argument; reguły opisuje [zapis wartości](#zapis-wartości). |
+| `set: unknown field '...'`, `input: unknown field '...'` | Schemat nie ma pola o tej nazwie. | Sprawdź nazwy poleceniem `desc`. |
+| `setpos: position N is out of range - the record has M element(s), counted from 0` | Pozycja wykracza poza rekord. To samo dotyczy `getpos: ...`. | Policz elementy pól według `desc`; ostatni ma pozycję o jeden mniejszą od `M`. |
+| `cap: capacity N is out of range 0..65536` | Pojemność bufora cofania spoza zakresu. | Podaj wartość z zakresu. |
+| `dropfile: the list has to end with '}' on the same line - nothing removed` | W linii `dropfile` brakuje klamry zamykającej listę. | Dopisz `}` oddzielone spacją. |
+| `dropfile: cannot remove '...': ...` | Pliku nie udało się usunąć, np. nazwa wskazuje niepusty katalog. Pozostałe pliki z listy zostały usunięte. | Sprawdź nazwę i prawa do katalogu. |
+| `unrecognized or missing file:...` | W linii `open` zabrakło nazwy pliku. | Podaj nazwę przed klamrą schematu, w tej samej linii co `open`. |
 | `open: no descriptor file for '...' and no schema - use: open ... { <schema> }` | Nie ma pliku `.desc` i nie podano schematu. | Sprawdź nazwę i katalog `storage`. Dla zrzutu DUMP podaj schemat w klamrach. |
 | `open: schema for '...' is not closed with '}'` | Wejście skończyło się przed końcem schematu. | Dopisz `}` oddzielone spacją. |
 | `invalid schema:...` | Schemat zawiera błąd; wcześniejszy komunikat `Syntax error @Descriptor` wskazuje miejsce. | Popraw typ lub nazwę pola, np. `INTEGER a`. |
@@ -244,14 +285,11 @@ Po rozpoczęciu sesji błąd polecenia nie kończy programu ani nie zmienia kodu
 | `open: storage: '...' cannot be opened - a ... stream has no rotation archives` | Strumienie `VOLATILE` i źródła deklarowane nie podlegają rotacji. | Otwórz strumień pod jego nazwą, bez `.old<N>`. |
 | `meta file not found: ...` | Magazyn nie ma pliku `.meta`. Dla źródła deklarowanego to stan poprawny. | Dla magazynu wynikowego sprawdź katalog `storage` i kompletność skopiowanych plików. |
 | `warning: unexpected meta payload alignment`, `truncated entry at index: ...` | `metaraw` znalazło na końcu pliku `.meta` niepełny wpis, zwykle po przerwanym zapisie. | Wcześniejsze wpisy są poprawne i nadal używane. Porównaj liczbę rekordów z `meta` i `size`. |
-| `field not found` | `setpos` nie obsługuje typu tego pola, np. `FLOAT`, `UINT` lub `RATIONAL`. Pole istnieje, ale wartość nie została zapisana, mimo że `status` pokazuje `changed`. | Użyj `set nazwa wartość`. |
-| `record out of range - read command`, `record out of range - list command`, `record out of range - Check append command.` | Indeks wykracza poza liczbę rekordów. | Sprawdź `size`. Nowy rekord dopisuje `append`, nie `write`. |
+| `record out of range - read command`, `record out of range - list command`, `record out of range - Check append command.` | Indeks jest ujemny albo wykracza poza liczbę rekordów. | Sprawdź `size`. Nowy rekord dopisuje `append`, nie `write`. |
 | `read: storage::read: cannot read directly from a declared (DEVICE/TEXTSOURCE) storage` | Źródła deklarowanego nie można czytać od wskazanej pozycji. | Powtarzaj `rread 0`. |
 | `read: ... (result=34: Numerical result out of range)` | Pierścień `MEMORY` nie przechowuje już tego rekordu. To samo dotyczy `write: ...`. | Wybierz nowszy indeks albo większe `RETMEMORY` w schemacie. |
 | `append: read-only storage`, `purge: ... (result=95: Operation not supported)` | Źródło deklarowane jest tylko do odczytu. | Zmień dane po stronie producenta lub pracuj na osobnym magazynie. |
 | `system command error: ...` | Polecenie powłoki zakończyło się niepowodzeniem. Liczba jest statusem funkcji `system(3)`: kod wyjścia `1` jest pokazywany jako `256`. | Uruchom polecenie bezpośrednio w powłoce. |
-
-> **⚠️ Ostrzeżenie** `set` nie zgłasza wszystkich pomyłek w terminalu. Nazwa nieistniejącego pola trafia tylko do dziennika, a tekst podany dla pola liczbowego kończy sesję bez komunikatu i z kodem `0`, więc dalsza część skryptu nie jest wykonywana. `setpos` i `getpos` nie sprawdzają, czy indeks mieści się w schemacie. Nazwy, typy i kolejność pól sprawdź wcześniej poleceniem `desc`.
 
 ---
 
