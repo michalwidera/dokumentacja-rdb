@@ -206,7 +206,7 @@ Diagnostykę i kod zakończenia tej ścieżki sprawdza test integracyjny `it_sel
 | Opcja | Format |
 | --- | --- |
 | `-r` / `--raw` | Domyślny tekst bez dekoracji. |
-| `-g` / `--graphite` | Wiersze zgodne z Graphite. |
+| `-g` / `--graphite` | Wiersze zgodne z Graphite. Zapis wartości opisuje sekcja [Zapis Graphite](#zapis-graphite). |
 | `-f` / `--influxdb` | Line protocol InfluxDB. Zapis wartości opisuje sekcja [Zapis InfluxDB](#zapis-influxdb). |
 | `-p` / `--gnuplot x,y` albo `x,ymin,ymax` | Dane i polecenia do bezpośredniego zasilenia gnuplot. `x` to liczba próbek w oknie. Oś Y obejmuje zakres od 0 do `y` albo od `ymin` do `ymax`. Wymagane są `x > 0` i `ymin < ymax`. |
 | `-z` / `--gnuplot-rtl` | Modyfikator gnuplot umieszczający najnowsze próbki po prawej. |
@@ -215,6 +215,18 @@ Diagnostykę i kod zakończenia tej ścieżki sprawdza test integracyjny `it_sel
 Można wybrać tylko jeden format. `--gnuplot-rtl` i `-o` / `--gnuplot-ohlc` wymagają `--gnuplot` i można je łączyć. W trybie `--gnuplot-ohlc` pierwszy parametr `-p` liczy próbki, a nie świece; układ rekordu i reguły rysowania opisuje przykład [Wykres świecowy (OHLC)](../../przyklady-zastosowan/wykres-swiecowy-ohlc.md). Surowy format przesyła wszystkie elementy pól tablicowych; mapa `NULL` jest zachowywana per element.
 
 W wyjściu OHLC rekordy bez poprawnych wartości świecy nie tworzą świec, ale nadal mogą tworzyć linię próbek. Gdy w całym aktualnym oknie nie ma poprawnych świec, `xqry` wysyła tylko serię próbek; gdy nie ma poprawnych próbek, tylko serię świec. Okno bez żadnego poprawnego punktu nie wysyła pustego polecenia `plot` do gnuplota.
+
+### Zapis Graphite
+
+`--graphite` wypisuje osobny wiersz dla każdej wartości: `strumień.pole wartość czas`, z czasem odbioru w sekundach. Elementy tablicy mają nazwy `pole.0`, `pole.1` i dalsze.
+
+```text
+r.avg 1.5 1798072543
+```
+
+Graphite przyjmuje tylko liczby. `RATIONAL` jest więc podawany jako iloraz, np. `3/2` jako `1.5`, a `NULL`, NaN, nieskończoność i napis niebędący liczbą nie dają wiersza.
+
+Wydania do 0.1.16 włącznie wypisują `RATIONAL` jako `3/2`, a NaN, nieskończoność i napisy bez zmian. Wierszy z ułamkiem, NaN i takim napisem Graphite nie przyjmuje.
 
 ### Zapis InfluxDB
 
@@ -288,7 +300,11 @@ Polecenia modyfikujące, `--bus`, YAML, pozostałe formaty wyjścia, `--null` i 
 
 ## Jedno polecenie naraz
 
-`--select`, `--detail`, `--adhoc`, `--reset`, `--dir`, `--vars`, `--horizon`, `--bus` i `--hello` są różnymi poleceniami; podanie kilku naraz kończy się kodem `22`. `--kill` może być świadomie połączone z `--select -m N` albo z `--adhoc`, aby zatrzymać serwer po wykonaniu operacji.
+`--select`, `--detail`, `--adhoc`, `--reset`, `--dir`, `--vars`, `--horizon`, `--bus` i `--hello` są różnymi poleceniami; podanie kilku naraz kończy się kodem `22`.
+
+`--kill` podaj samo albo z `--select -m N`, aby zatrzymać serwer po odebraniu `N` rekordów. Z innym poleceniem, z `--select` bez dodatniego `-m` oraz z samym `-m N` klient odmawia kodem `22` i niczego nie wysyła do serwera. Aby wykonać inne polecenie i zatrzymać serwer, wywołaj `xqry` dwa razy.
+
+W wydaniach do 0.1.16 włącznie `--kill` podane z innym poleceniem wykonuje tylko jedno z nich. Na przykład `--kill --adhoc` zatrzymuje serwer bez dołączenia zapytania i zwraca kod `0`.
 
 ## Czekanie na serwer
 
@@ -344,6 +360,7 @@ Klient sprawdza argumenty przed wysłaniem czegokolwiek do serwera. Wszystkie po
 | `gnuplot mode need ymin < ymax.` (stdout) | Zamień granice osi Y. W postaci `x,y` dolną granicą jest zero, więc `y` musi być dodatnie. |
 | `--gnuplot-rtl requires --gnuplot/-p mode.`, `--gnuplot-ohlc requires --gnuplot/-p mode.` | Modyfikator działa tylko z `--gnuplot`; dopisz `-p`. |
 | `only one command at a time (...)` | Rozdziel polecenia na osobne wywołania. Uważaj na opcje z jednym myślnikiem: `-yaml` oznacza `-y -a ml`, czyli zapytanie ad hoc. |
+| `--kill works alone or with --select and --elimitqry` | Wykonaj drugie polecenie osobnym wywołaniem, a potem `--kill`. Przy `--select` dopisz `-m N`. |
 | `--yaml/-y requires --dir/-d, --detail/-t, --vars/-v or --bus/-b` | `--yaml` zmienia tylko format i wymaga jednego z tych poleceń. |
 | `--jsonl requires a command` | Dodaj `--hello`, `--dir`, `--detail` albo `--select`. |
 | `--jsonl supports --hello, --dir, --detail or --select with nonnegative limits` | Usuń polecenie lub opcję, której JSONL nie obsługuje, albo ujemny limit. |

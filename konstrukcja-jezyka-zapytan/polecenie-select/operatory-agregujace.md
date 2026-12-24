@@ -219,7 +219,7 @@ Rozmiar pola wynikowego: 8 (z `to_string`) + 3 (literal `_ok`) = 11 bajtów.
 
 ### Zastosowanie
 
-`to_string` przydaje się przy eksporcie do systemów przyjmujących dane tekstowe (Graphite, InfluxDB przez `xqry`) lub przy tworzeniu etykiet zdarzeń łączonych z wyjściem `DO DUMP`.
+`to_string` przydaje się przy eksporcie do systemów przyjmujących dane tekstowe (np. InfluxDB przez `xqry`) lub przy tworzeniu etykiet zdarzeń łączonych z wyjściem `DO DUMP`.
 
 ---
 

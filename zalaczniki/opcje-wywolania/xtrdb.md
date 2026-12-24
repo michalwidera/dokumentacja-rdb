@@ -102,7 +102,7 @@ Wydania do 0.1.16 włącznie nie sprawdzają argumentów. Słowo podane zamiast 
 | Polecenie           | Opis                                                             |
 | ------------------- | ---------------------------------------------------------------- |
 | `exit`, `quit`, `q` | Zakończ narzędzie. Zapisane rekordy pozostają na dysku, o ile nie włączono usuwania przez `rox`; zmiany wyłącznie w buforze payload nie są automatycznie zapisywane. |
-| `quitdrop`, `qd`    | Zakończ i usuń otwarte pliki artefaktu (dane, `.desc`, `.meta`). Plik danych wskazany przez `REF` z `.desc` poza katalogiem magazynu i `storage.ref_dirs` zostaje - usuwany jest tylko `.desc`. Archiwum rotacji zostaje bez zmian, razem z `.desc`. |
+| `quitdrop`, `qd`    | Zakończ i usuń wszystkie pliki otwartego artefaktu: dane, `.desc`, `.meta`, pliki cienia i segmenty `RETENTION`. Plik danych wskazany przez `REF` z `.desc` poza katalogiem magazynu i `storage.ref_dirs` zostaje - usuwany jest tylko `.desc`. Archiwum rotacji zostaje bez zmian, razem z `.desc`. |
 
 ---
 
@@ -155,6 +155,8 @@ Przykłady:
 | `purge`   | Usuń wszystkie rekordy z pliku (skróć plik do 0 rekordów). |
 
 Indeks ujemny albo poza zakresem magazynu wynikowego, także pustego, jest odrzucany przed odczytem: `read` i `rread` wypisują `record out of range - read command`, pozostawiając payload i jego poprzedni stan bez zmian. Gdy rekordów jest mniej niż `N`, `list` i `rlist` wypisują wszystkie, a po nich raz `record out of range - list command`. Jeżeli sprawdzenie zakresu przepuści żądanie, ale sam odczyt zwróci brak rekordu lub błąd, stan payloadu zmienia się na `error`; `list` i `rlist` wypisują wtedy `fetch error`. Źródła deklarowane (`BINFILE`, `TEXTFILE`, `DEVICE`) czyta się wyłącznie kolejno: każde `rread 0` pobiera następny rekord, a `read` i `list` odmawiają odczytu wskazanej pozycji i ustawiają stan `error`. Stan można sprawdzić poleceniem `status`.
+
+Na źródle deklarowanym `rread N` dla `N` większego od zera odczytuje rekord o `N` wcześniejszy od ostatnio pobranego. Nie pobiera nowego rekordu i nie zmienia historii. Historia obejmuje tyle rekordów, ile ustawia `cap`, domyślnie jeden, więc `N` musi być mniejsze od tej liczby. W wydaniach do 0.1.16 włącznie każde takie polecenie odczytuje ostatnio pobrany rekord zamiast wcześniejszego.
 
 Udane `write N` lub `append` ustawia stan payloadu na `stored`. Próba `append` do zadeklarowanego źródła `BINFILE`, `TEXTFILE` albo `DEVICE`, które obsługuje tylko odczyt, ustawia stan `error`: dane źródła i liczba jego rekordów pozostają bez zmian, a `xtrdb` nadal przyjmuje polecenia. Stan payloadu raportowany przez `status` jest oddzielny od kodu zakończenia procesu; taka odmowa nie wymusza zakończenia z błędem.
 
@@ -236,12 +238,14 @@ W wydaniach do 0.1.16 włącznie `setpos` ustawia tylko pola `BYTE`, `INTEGER`, 
 
 | Polecenie            | Opis                                                                                     |
 | -------------------- | ---------------------------------------------------------------------------------------- |
-| `rox`                | Przełącz flagę „remove on exit" - po zakończeniu narzędzia usuwa dane, `.desc`, `.meta`; plik danych spoza katalogu magazynu i `storage.ref_dirs` zostaje jak przy `quitdrop`. |
+| `rox`                | Przełącz usuwanie przy wyjściu: pierwsze `rox` po `open` je włącza, drugie wyłącza. Usuwane i zachowywane są te same pliki co przy `quitdrop`. |
 | `cap N`              | Ustaw pojemność bufora cofania (backread) dla urządzeń strumiennych, od 0 do 65536.      |
 | `dropfile f1 f2 … }` | Usuń wymienione pliki. Listę kończy `}` w tej samej linii, oddzielone spacją; bez niego `dropfile` niczego nie usuwa. |
 | `echo tekst`         | Wypisz tekst na terminal (przydatne w skryptach).                                        |
 | `system polecenie`   | Wywołaj polecenie powłoki.                                                               |
 | `#` lub `rem`        | Linia komentarza (ignorowana). `#` nie wypisuje nawet promptu.                           |
+
+W wydaniach do 0.1.16 włącznie pierwsze `rox` w sesji nie włącza usuwania, a `rox` i `quitdrop` zostawiają plik `.shadow` i segmenty `RETENTION`. Nowy artefakt o tej samej nazwie odczytuje wtedy stare wartości. Przed ponownym użyciem nazwy usuń te pliki ręcznie.
 
 ---
 

@@ -24,6 +24,16 @@ W jednostce systemd odmowa planu przy starcie opróżnia plik zapytań usługi, 
 
 Zapis licznika przechodzi przez plik tymczasowy: jego treść jest synchronizowana przez `fsync`, a następnie `rename` zastępuje plik docelowy. Błąd przed zakończeniem tej podmiany wraca z fabryki jako `Result` z kategorią `Errc::IO`; xretractor zatrzymuje start kodem `EIO`, bez opróżnienia planu usługi. Tak samo traktowany jest błąd odczytu lub wadliwa zawartość wykryta dopiero przy tworzeniu obiektu, po wcześniejszej kontroli. Po podmianie silnik próbuje wykonać `fsync` katalogu; błąd tej operacji jest raportowany na poziomie ERROR, lecz nie cofa rezerwacji ani nie zatrzymuje startu. Test `ut_persistentCounter::PersistentCounterTest.construction_reserves_next_value` sprawdza wartość zapisaną jeszcze za życia obiektu; klasy odmowy sprawdzają `ut_persistentCounter` i `it_env_error_exit-run`.
 
+## Zmiana typów pól przy zachowanych plikach
+
+Plik `.desc` nie dostaje przyrostka `.old<N>`: jeden opisuje magazyn roboczy i wszystkie archiwa strumienia. Dlatego przy `ROTATION` strumień `SELECT` musi mieć te same typy, rozmiary i kolejność pól co w zachowanym `.desc`. Zmienić wolno tylko nazwy pól. Inna różnica daje przy starcie odmowę `descriptor schema mismatch` z kodem `71`, a pliki pozostają bez zmian.
+
+Odmowa obejmuje też `.desc` strumienia `SELECT` z liczbowym polem tablicowym, np. `INTEGER a[3]`, zapisany przez wydania do 0.1.8 włącznie. Nowsze wydania zapisują osobne pole dla każdego elementu.
+
+Aby zmienić typ pola, nadaj strumieniowi nową nazwę albo przenieś jego `.desc` razem z archiwami do innego katalogu.
+
+Wydania do 0.1.16 włącznie nie odmawiają, gdy nowy typ jest szerszy. Po zmianie np. `INTEGER` na `DOUBLE` silnik kończy pracę na pierwszym rekordzie błędem `program field type does not match descriptor type`, a dłuższy napis ucina bez ostrzeżenia do długości z `.desc`.
+
 ## Przepływ sterowania w procesie rotacji
 
 Przy poprawnym zamknięciu sesji N plik danych, indeks metadanych i istniejące pliki cienia otrzymują ten sam przyrostek `.oldN`. Diagram przedstawia kolejność archiwizacji magazynu dyskowego; magazyny `MEMORY` i źródła `DECLARE` nie uczestniczą w tej rotacji.
