@@ -134,6 +134,42 @@ REWRITE_APPLIED r1=<liczba> r2=<liczba> r3=<liczba>
 
 Liczniki są zerowane przed każdym wywołaniem kompilatora. `r1` zlicza zastosowane uproszczenia przesunięć w przeplocie. `r2` zlicza unikalne węzły `STREAM_ADD`, w których kompilator zamienił kolejność argumentów przy porównywaniu planów. `r3` oznacza liczbę uproszczeń programów pól i warunków `RULE`: zwinięć stałych, połączeń ogonów stałych i usuniętych elementów neutralnych, a także zastąpień powtórzonego dokładnego czynnika potęgą (`E*E*E -> E^3`). Ostatnia reguła obejmuje tylko typy `BYTE`, `INTEGER`, `UINT` i `RATIONAL`; nie przepisuje mnożenia `FLOAT` ani `DOUBLE`. Liczniki opisują zastosowane przepisania, a nie przyspieszenie. Przy `RDB_BENCH_PROBE=OFF` kod liczników nie trafia do binarki i wiersz `REWRITE_APPLIED` nie jest emitowany.
 
+## Strumienie w pamięci bez pliku `.meta`
+
+Dane strumieni w pamięci (`VOLATILE` i `STORAGE MEMORY`) nie trafiają na dysk, ale silnik domyślnie zapisuje tam ich indeks `NULL`: przy każdym rekordzie otwiera i zapisuje plik `.meta`. Zgłoszenie [#711](https://github.com/michalwidera/retractordb/issues/711) opisuje silnik, który tego pliku nie tworzy. Kod źródłowy od wydania 0.1.17 już to umożliwia: silnik zbudowany z opcją CMake `RDB_MEMORY_INDEX_IN_RAM=ON` działa tak, jak opisuje zgłoszenie.
+
+Opcja jest domyślnie wyłączona (`OFF`), także w `scripts/buildrdb.sh release` i w gotowych paczkach, więc wariant trzeba zbudować samodzielnie. W katalogu repozytorium `retractordb`:
+
+```bash
+scripts/buildrdb.sh release
+B=$PWD/build/Release-MemoryIndex
+cmake -S . -B "$B" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/build/Release/generators/conan_toolchain.cmake" \
+  -DCMAKE_INSTALL_PREFIX="$B/installed" -DRDB_MEMORY_INDEX_IN_RAM=ON
+cmake --build "$B"
+```
+
+Pierwsze polecenie przygotowuje między innymi toolchain Conan, z którego korzysta konfiguracja wariantu. Programy powstają w `build/Release-MemoryIndex/src` i nie zastępują produkcyjnego `build/Release`.
+
+| Zachowanie | `OFF` (domyślnie) | `ON` |
+| --- | --- | --- |
+| Indeks `NULL` strumienia w pamięci | w pliku `.meta` | tylko w pamięci procesu |
+| Pliki strumienia w pamięci | `.desc` i `.meta` | `.desc` |
+| Polecenie `meta` w `xtrdb` po zakończeniu silnika | pokazuje zachowany indeks | `meta file not found` |
+| Wartości i `NULL` u czytelników strumienia | bez różnic | bez różnic |
+| Strumienie zapisywane na dysku | bez różnic | bez różnic |
+
+Zysk to krótsza obsługa każdego rekordu strumienia w pamięci. Plik `.meta` pozostawiony przez silnik z `OFF` znika przy starcie planu.
+
+`xretractor --build-info` nie pokazuje tej opcji. Wartość użytą w danym katalogu budowania podaje polecenie `grep RDB_MEMORY_INDEX_IN_RAM build/Release-MemoryIndex/CMakeCache.txt`. Testy wariantu korzystają z programów znalezionych w `PATH`, dlatego przed ich uruchomieniem trzeba wskazać właściwy katalog:
+
+```bash
+export PATH="$B/src/retractor:$B/src/rdb:$B/src/qry:$PATH"
+ctest --test-dir "$B/test" -LE 'valgrind|api' --output-on-failure
+```
+
+Opcja jest tymczasowa: docelowo zachowanie `ON` zastąpi domyślne, a przełącznik zniknie.
+
 ## Ręczna kontrola wariantu
 
 Każdy `xretractor` udostępnia:
