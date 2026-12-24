@@ -20,7 +20,7 @@ Każdy artefakt lub substrat składa się z maksymalnie pięciu plików - plik d
 
 ## Mechanizm rotacji
 
-Dyrektywa `ROTATION 'rdb_counter'` włącza tryb zachowania historii sesji. `PersistentCounter` przechowuje monotonicznie rosnący numer sesji `N` i już przy starcie rezerwuje następny. Archiwizacja następuje przy **zamknięciu** sesji: destruktor `storage` przemianowuje indeks `.meta` i jego cień, a potem destruktor akcesora - plik danych i jego cień. Wszystkie pliki sesji `N` dostają ten sam przyrostek `.oldN`. Przy **starcie** `detectStartupState()` niczego nie archiwizuje; zeruje tylko osierocony indeks, który pozostał przy pustym pliku danych. Szczegóły opisuje [Mechanizm rotacji plików](rotacja.md). Bez dyrektywy `ROTATION` pliki artefaktów są usuwane przy każdym starcie.
+Dyrektywa `ROTATION 'rdb_counter'` włącza tryb zachowania historii sesji. `PersistentCounter` przechowuje monotonicznie rosnący numer sesji `N` i już przy starcie rezerwuje następny. Archiwizacja następuje przy **zamknięciu** sesji: destruktor `storage` przemianowuje indeks `.meta` i jego cień, a potem destruktor akcesora - plik danych i jego cień. Wszystkie pliki sesji `N` dostają ten sam przyrostek `.oldN`. Pliki, które zostały [po przerwanej sesji](rotacja.md#pliki-po-przerwanej-sesji), archiwizuje następny **start**, zanim otworzy magazyny. `detectStartupState()` niczego nie archiwizuje; zeruje tylko osierocony indeks, który pozostał przy pustym pliku danych. Szczegóły opisuje [Mechanizm rotacji plików](rotacja.md). Bez dyrektywy `ROTATION` pliki artefaktów są usuwane przy każdym starcie.
 
 ## Narzędzie inspekcji `xtrdb -s`
 

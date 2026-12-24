@@ -26,7 +26,7 @@ Zapis licznika przechodzi przez plik tymczasowy: jego treść jest synchronizowa
 
 ## Zmiana typów pól przy zachowanych plikach
 
-Plik `.desc` nie dostaje przyrostka `.old<N>`: jeden opisuje magazyn roboczy i wszystkie archiwa strumienia. Dlatego przy `ROTATION` strumień `SELECT` musi mieć te same typy, rozmiary i kolejność pól co w zachowanym `.desc`. Zmienić wolno tylko nazwy pól. Inna różnica daje przy starcie odmowę `descriptor schema mismatch` z kodem `71`, a pliki pozostają bez zmian.
+Plik `.desc` nie dostaje przyrostka `.old<N>`: jeden opisuje magazyn roboczy i wszystkie archiwa strumienia. Dlatego przy `ROTATION` strumień `SELECT` musi mieć te same typy, rozmiary i kolejność pól co w zachowanym `.desc`. Zmienić wolno tylko nazwy pól. Inna różnica daje przy starcie odmowę `descriptor schema mismatch` z kodem `71`, a pliki pozostają bez zmian. Tak samo odmawia zapytanie ad hoc; `xqry` zwraca wtedy kod `2`.
 
 Odmowa obejmuje też `.desc` strumienia `SELECT` z liczbowym polem tablicowym, np. `INTEGER a[3]`, zapisany przez wydania do 0.1.8 włącznie. Nowsze wydania zapisują osobne pole dla każdego elementu.
 
@@ -65,6 +65,19 @@ _Rys. 25. Sekwencja rotacji plików - start i stop sesji_
 `storage::~storage()` wywołuje `metaData::rotate(N, false)`: zapisuje oczekujący wpis RLE, archiwizuje indeks i odłącza go od pliku, bez tworzenia nowego roboczego `.meta`. Wariant `storageShadow` wcześniej archiwizuje istniejący `.meta.shadow`. Następnie destruktor akcesora rotuje dane oraz ich cień. Pliki z tym samym numerem odpowiadają tej samej sesji i pozwalają odtworzyć jej wartości oraz bity `NULL`.
 
 Jeżeli przy starcie dane są puste, ale pozostał niepusty indeks po starszej wersji silnika, `detectStartupState()` resetuje osierocony indeks. Nie nadaje mu numeru bieżącej sesji. Dzieje się to także przy wyłączonej detekcji przerw. Archiwizacja przy zamknięciu nie jest transakcją obejmującą całą rodzinę plików; przerwanie procesu w trakcie przemianowań może pozostawić zestaw niekompletny.
+
+## Pliki po przerwanej sesji
+
+Zwykłe zakończenie samo oddaje pliki sesji do archiwum. Po `kill -9`, zaniku zasilania albo dopisaniu `ROTATION` do planu, który dotąd działał bez niej, pliki zostają pod nazwami roboczymi. Następny start archiwizuje je przed otwarciem magazynów, więc nowa sesja zaczyna od pustych plików, a archiwum nie miesza danych dwóch sesji.
+
+* Archiwum dostaje numer przerwanej sesji, czyli o jeden mniejszy od zapisanego w pliku licznika.
+* Gdy licznik nie nadał jeszcze numeru albo archiwum któregoś z tych plików już go nosi, silnik rezerwuje pierwszy wolny numer. Istniejących archiwów nie nadpisuje.
+* Do archiwum trafiają dane, `.meta`, ich pliki `.shadow` i segmenty retencji. `.desc` zostaje.
+* Pliki strumieni w pamięci (`VOLATILE` i `STORAGE MEMORY`) są kasowane.
+
+Ta sama reguła obowiązuje przy `xqry --reset` i dla strumienia [dołączanego ad hoc](../../realizacja-zapytan/zapytania-ad-hoc.md#ponowne-dołączenie-strumienia).
+
+Wydania do 0.1.16 włącznie dopisują nowe rekordy do zastanych plików. Archiwum zawiera wtedy dane dwóch sesji, a strumień sięgający w historię, np. `src>2`, daje same `NULL`.
 
 ## Błędy rotacji i trwałość archiwów
 

@@ -18,7 +18,7 @@ Wycofanie importu obejmuje zarówno błąd zwrócony statusem, jak i wyjątek po
 
 Jeżeli muteks magistrali przestanie działać podczas wycofywania importu, plan jest odtwarzany, lecz nowych roszczeń nie da się zwolnić. Pozostają zajęte do końca instancji; dziennik ERROR wymienia nazwy strumieni i ścieżki magazynów wraz z przyczyną. Odmowa importu nie gwarantuje w tym przypadku przywrócenia stanu rejestru magistrali.
 
-Przed dołączeniem nowych strumieni serwer sprawdza katalog `STORAGE`, [rozłączność plików nowego wyniku](../konstrukcja-jezyka-zapytan/polecenie-select/klauzula-file.md#jeden-plik-jeden-właściciel) z plikami działających strumieni, źródeł i licznika, zachowane deskryptory, istnienie, rodzaj i prawo odczytu źródeł oraz możliwość otwarcia plików wyjściowych oraz odpowiednich `.shadow`. Deskryptor nowego `SELECT` musi zgadzać się z planem w schemacie i nie może wprowadzać `REF`, którego plan nie podaje; jego `TYPE` musi być obsługiwany. Kontrola obejmuje także deskryptory bez `ROTATION` i dla `MEMORY`, ponieważ import ich nie usuwa. Sprawdzane są wyłącznie nowe strumienie. Kontrola otwarcia nie tworzy nowych plików; dla nieistniejącego pliku sprawdza katalog nadrzędny. Odmowa zwraca klientowi przyczynę, np. `cannot open output file`, bez zmiany planu. Jeśli katalog przestanie być dostępny po tej kontroli, błąd otwarcia akcesora POSIX, POSIXSHD lub segmentu DEFAULT/DIRECT również wraca jako odmowa: serwer wycofuje import i nowe roszczenia w magistrali, pozostaje uruchomiony i pozwala ponowić polecenie. Ta obsługa późnego błędu nie obejmuje profilu `STORAGE GENERIC`.
+Przed dołączeniem nowych strumieni serwer sprawdza katalog `STORAGE`, [rozłączność plików nowego wyniku](../konstrukcja-jezyka-zapytan/polecenie-select/klauzula-file.md#jeden-plik-jeden-właściciel) z plikami działających strumieni, źródeł i licznika, zachowane deskryptory, istnienie, rodzaj i prawo odczytu źródeł oraz możliwość otwarcia plików wyjściowych oraz odpowiednich `.shadow`. Zachowany deskryptor nowego `SELECT` liczy się tylko przy `ROTATION`, tak jak przy starcie planu: musi zgadzać się z zapytaniem w typach pól, `STORAGE` i `RETENTION` oraz nie może wprowadzać `REF`. Bez `ROTATION` i dla `MEMORY` import kasuje zastane pliki strumienia razem z deskryptorem. Sprawdzane są wyłącznie nowe strumienie. Kontrola otwarcia nie tworzy nowych plików; dla nieistniejącego pliku sprawdza katalog nadrzędny. Odmowa zwraca klientowi przyczynę, np. `cannot open output file`, bez zmiany planu. Jeśli katalog przestanie być dostępny po tej kontroli, błąd otwarcia akcesora POSIX, POSIXSHD lub segmentu DEFAULT/DIRECT również wraca jako odmowa: serwer wycofuje import i nowe roszczenia w magistrali, pozostaje uruchomiony i pozwala ponowić polecenie. Ta obsługa późnego błędu nie obejmuje profilu `STORAGE GENERIC`.
 
 Kolizja wygenerowanej nazwy substratu z innym programem jest odmową kompilacji (`Fail local chain compiler:Substrate name '...' denotes two different programs`), bez zakończenia serwera. Dotyczy także zwykłych nazw z podkreśleniami, takich jak `A_B + C` oraz `A + B_C`. Po odmowie można przesłać poprawione polecenie; kontrole sprawdzają `it_plan_error_e4-run` i `it_storage_refusal-adhoc`.
 
@@ -76,6 +76,17 @@ Model może przyjmować komendy jeszcze przed krokiem zerowym, np. przy bramce `
 
 > **_NOTE:_** Zachowanie to ma pokrycie w teście `issue227_join_alignment` (przypadek `adhoc-origin`).
 
+### Ponowne dołączenie strumienia
+
+Strumień dołączony ad hoc nie należy do pliku planu, więc start nie rusza plików, które po nim zostały. Robi to import, gdy zapytanie tworzy strumień o tej samej nazwie ponownie, np. po restarcie albo po `xqry --reset`:
+
+* bez `ROTATION` kasuje jego pliki,
+* z `ROTATION` przenosi je [do archiwum](../architektura-systemu-przetwarzania-danych/format-zapisu-danych/rotacja.md#pliki-po-przerwanej-sesji).
+
+Nowy strumień zaczyna w obu przypadkach od pustych plików. Aby zachować poprzedni wynik w planie bez `ROTATION`, użyj innej nazwy strumienia. Zapytanie odrzucone przez kontrolę przed dołączeniem nie zmienia żadnych plików.
+
+Wydania do 0.1.16 włącznie zostawiają zastane pliki i dopisują do nich rekordy. Strumień sięgający w historię, np. `src>2`, daje wtedy same `NULL`.
+
 ### Przykład
 
 Przykład rozpoczniemy od przygotowania prostego zapytania:
@@ -92,7 +103,7 @@ Plik z zapytaniem zapiszemy pod nazwą qplan1.rql. Do poprawnej realizacji zapyt
 $ xretractor qplan1.rql
 ```
 
-Bez `ROTATION` start usuwa wcześniejsze pliki wyników `SELECT`, więc dawny schemat `str1` nie blokuje tego przykładu. Przy zachowaniu plików przez `ROTATION` niezgodny deskryptor jest odmową przed startem z komunikatem `descriptor schema mismatch` i ścieżką pliku. Operator musi przywrócić zgodny plan albo świadomie usunąć rodzinę plików strumienia i rozpocząć go od nowa. Import ad hoc zachowuje istniejące pliki i również odrzuca niezgodny deskryptor.
+Bez `ROTATION` start usuwa wcześniejsze pliki wyników `SELECT`, więc dawny schemat `str1` nie blokuje tego przykładu. Przy zachowaniu plików przez `ROTATION` niezgodny deskryptor jest odmową przed startem z komunikatem `descriptor schema mismatch` i ścieżką pliku. Operator musi przywrócić zgodny plan albo świadomie usunąć rodzinę plików strumienia i rozpocząć go od nowa. Do plików strumienia dołączanego ad hoc import stosuje [tę samą regułę](#ponowne-dołączenie-strumienia).
 
 Proces xretractor rozpocznie przetwarzanie danych. Należy w tym momencie uruchomić kolejny terminal i wydać w nim polecenie:
 
