@@ -207,7 +207,7 @@ Diagnostykę i kod zakończenia tej ścieżki sprawdza test integracyjny `it_sel
 | --- | --- |
 | `-r` / `--raw` | Domyślny tekst bez dekoracji. |
 | `-g` / `--graphite` | Wiersze zgodne z Graphite. |
-| `-f` / `--influxdb` | Line protocol InfluxDB. |
+| `-f` / `--influxdb` | Line protocol InfluxDB. Zapis wartości opisuje sekcja [Zapis InfluxDB](#zapis-influxdb). |
 | `-p` / `--gnuplot x,y` albo `x,ymin,ymax` | Dane i polecenia do bezpośredniego zasilenia gnuplot. `x` to liczba próbek w oknie. Oś Y obejmuje zakres od 0 do `y` albo od `ymin` do `ymax`. Wymagane są `x > 0` i `ymin < ymax`. |
 | `-z` / `--gnuplot-rtl` | Modyfikator gnuplot umieszczający najnowsze próbki po prawej. |
 | `-o` / `--gnuplot-ohlc` | Modyfikator gnuplot rysujący wykres świecowy: rekord to otwarcie, maksimum, minimum, zamknięcie i dalej próbki tej świecy. |
@@ -215,6 +215,23 @@ Diagnostykę i kod zakończenia tej ścieżki sprawdza test integracyjny `it_sel
 Można wybrać tylko jeden format. `--gnuplot-rtl` i `-o` / `--gnuplot-ohlc` wymagają `--gnuplot` i można je łączyć. W trybie `--gnuplot-ohlc` pierwszy parametr `-p` liczy próbki, a nie świece; układ rekordu i reguły rysowania opisuje przykład [Wykres świecowy (OHLC)](../../przyklady-zastosowan/wykres-swiecowy-ohlc.md). Surowy format przesyła wszystkie elementy pól tablicowych; mapa `NULL` jest zachowywana per element.
 
 W wyjściu OHLC rekordy bez poprawnych wartości świecy nie tworzą świec, ale nadal mogą tworzyć linię próbek. Gdy w całym aktualnym oknie nie ma poprawnych świec, `xqry` wysyła tylko serię próbek; gdy nie ma poprawnych próbek, tylko serię świec. Okno bez żadnego poprawnego punktu nie wysyła pustego polecenia `plot` do gnuplota.
+
+### Zapis InfluxDB
+
+`--influxdb` wypisuje jeden wiersz [line protocol](https://docs.influxdata.com/influxdb/v1/write_protocols/line_protocol_reference/) na rekord: nazwę strumienia, pola i czas odbioru w nanosekundach. Elementy tablicy mają klucze `pole_0`, `pole_1` i dalsze.
+
+```text
+pomiar stan="wlot, lewy",temp=21.5,srednia=1.5 1798069549445447297
+```
+
+| Wartość | Zapis |
+| --- | --- |
+| `STRING` | W cudzysłowie. Znaki `"` i `\` są poprzedzone znakiem `\`, a nowa linia to dwa znaki `\n`. |
+| `BYTE`, `INTEGER`, `UINT`, `FLOAT`, `DOUBLE` | Liczba bez przyrostka `i`, więc baza przyjmuje ją jako zmiennoprzecinkową. |
+| `RATIONAL` | Iloraz, np. `3/2` jako `1.5`. Dokładny ułamek pokazuje format `--raw`. |
+| `NULL`, NaN i nieskończoność | Pole jest pomijane, bo format nie ma dla nich zapisu. Rekord bez żadnego pola nie daje wiersza. |
+
+Wydania do 0.1.16 włącznie nie dają poprawnego line protocol dla napisów, `RATIONAL`, NaN i nieskończoności: wypisują je jako `x,y`, `3/2`, `-nan` i `-inf`.
 
 ## Polecenia ad hoc
 
@@ -292,7 +309,7 @@ Skrypt powinien rozróżniać przyczyny po kodzie, a szczegóły czytać ze `std
 
 | Kod | Wartość | Kiedy występuje |
 | --- | --- | --- |
-| - | `0` | Polecenie wykonane. Także `--bus` bez żadnej instancji oraz `--dir`, `--vars` i `--horizon` dla instancji bez planu. |
+| - | `0` | Polecenie wykonane. Także `--bus` bez żadnej instancji, `--dir`, `--vars` i `--horizon` dla instancji bez planu oraz `--select -m N --kill`, gdy rekordy doszły, a serwer zdążył zakończyć pracę. |
 | `EPERM` | `1` | Nie podano polecenia (`no argument.`). W trybie `--jsonl` tym kodem kończy się każde zdarzenie `error`. |
 | `ENOENT` | `2` | Nieznany strumień, instancja bez planu przy `--select` lub `--detail`, odmowa `--adhoc` albo brak pliku podanego w `--reset` (`cannot open plan file: ...`). |
 | `EINTR` | `4` | Błąd po stronie klienta: nieznana opcja lub odrzucony obiekt IPC (`Std: ...`), wadliwa konfiguracja, wyjątek odbioru lub renderowania. |
@@ -302,10 +319,18 @@ Skrypt powinien rozróżniać przyczyny po kodzie, a szczegóły czytać ze `std
 | `ENOSR` | `63` | `server did not create the client response queue`: serwer odmówił subskrypcji lub nie utworzył kolejki. |
 | `EPROTO` | `71` | Odmowa `--reset` (`plan reload refused at ...`) albo brak poprawnej odpowiedzi na `--hello`. |
 | `ECONNABORTED` | `103` | `server dropped this client: it did not keep up with the stream`: serwer działa, ale odciął zbyt wolnego odbiorcę. |
-| `ETIMEDOUT` | `110` | Serwer nie odpowiedział w terminie albo działa, lecz strumień zamilkł. Przyczynę podaje komunikat. |
+| `ETIMEDOUT` | `110` | Serwer nie odpowiedział w terminie, także na `--kill`, albo działa, lecz strumień zamilkł. Przyczynę podaje komunikat. |
 | `ECANCELED` | `125` | `server is shutting down`: polecenie trafiło w zamykanie instancji. |
 
-Trzy przyczyny ciszy, czyli brak serwera, odcięcie klienta i milczący strumień, są rozróżniane dopiero wtedy, gdy klient odebrał co najmniej jeden rekord. Jeżeli nie dostał żadnego, wynikiem jest `ENOMSG`. Kod `0` po `--kill` nie potwierdza zatrzymania: gdy odpowiedź nie nadejdzie w terminie, na `stderr` pojawia się tylko `server not found`. Przyczyny i działania naprawcze dla poszczególnych werdyktów zawierają [Błędy wykonania](../../realizacja-zapytan/bledy-wykonania.md#błędy-klienta-xqry-i-zdarzenia-jsonl).
+Trzy przyczyny ciszy, czyli brak serwera, odcięcie klienta i milczący strumień, są rozróżniane dopiero wtedy, gdy klient odebrał co najmniej jeden rekord. Jeżeli nie dostał żadnego, wynikiem jest `ENOMSG`. Przyczyny i działania naprawcze dla poszczególnych werdyktów zawierają [Błędy wykonania](../../realizacja-zapytan/bledy-wykonania.md#błędy-klienta-xqry-i-zdarzenia-jsonl).
+
+### Kod po `--kill`
+
+Kod `0` oznacza, że serwer przyjął polecenie i kończy pracę. Kod `110` oznacza tylko brak potwierdzenia: serwer mógł zawiesić się, zostać zabity albo być w trakcie zamykania. Zawieszony wykona zaległe polecenie, gdy wróci do pracy, dlatego przed ponownym startem sprawdź, czy proces jeszcze działa. Jeżeli serwera nie było już w chwili wywołania, kodem jest `10`.
+
+`--select -m N --kill` zwraca `0` także wtedy, gdy serwer zakończył pracę po dostarczeniu rekordów. Po zabiciu sygnałem `SIGKILL` zostają obiekty IPC serwera, więc klient czeka na odpowiedź i zwraca `110`.
+
+Wydania do 0.1.16 włącznie zwracają po `--kill` kod `0` także bez odpowiedzi, a na `stderr` wypisują tylko `server not found`. `--select -m N --kill` kończy się w nich kodem `4`, gdy serwer zakończył pracę po dostarczeniu rekordów.
 
 ### Odmowy argumentów
 

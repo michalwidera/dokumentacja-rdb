@@ -174,7 +174,7 @@ Przy oddawaniu porzuconej kolejki do puli nieudana zmiana nazwy prowadzi do zwyk
 | Werdykt formatu prezentacyjnego | Kod symboliczny | Typowa przyczyna i działanie |
 | --- | --- | --- |
 | `stream unknown to the server` | `ENOENT` | Zła nazwa, inny serwer lub strumień usunięty przez reset; sprawdź `--server`, `--dir` i schemat. |
-| `server did not answer within the timeout` | `ETIMEDOUT` | Brak odpowiedzi; sprawdź proces, IPC i obciążenie, nie tylko obecność plików w `/dev/shm`. |
+| `server did not answer within the timeout` | `ETIMEDOUT` | Brak odpowiedzi; sprawdź proces, IPC i obciążenie, nie tylko obecność plików w `/dev/shm`. Po `--kill` oznacza [brak potwierdzenia zatrzymania](../zalaczniki/opcje-wywolania/xqry.md#kod-po---kill). |
 | `server did not create the client response queue` | `ENOSR` | Odmowa `show`, brak pamięci, błąd kontroli IPC lub koniec epoki. Przyczyna z `error.response` jest zapisywana w logu klienta. |
 | `server dropped this client: it did not keep up with the stream` | `ECONNABORTED` | Serwer działa, ale kolejka tego klienta się zapełniła i subskrypcja została usunięta. Odbieraj szybciej, zapewnij drożne wyjście lub subskrybuj węższy strumień, a potem ponów polecenie; luka nie jest odtwarzana. |
 | `stream delivered nothing within the timeout; the server is alive` | `ETIMEDOUT` | Subskrypcja trwa, lecz strumień zamilkł po wcześniejszych rekordach. Sprawdź jego źródło. Jeśli rekordy pojawiają się rzadziej niż limit, zwiększ `timing.query_no_data_timeout_ms`. |
