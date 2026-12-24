@@ -4,7 +4,7 @@ Podstawową platformą wdrożeniową RetractorDB jest Linux na x86-64 i ARM64 (A
 
 ## Wybór sposobu instalacji
 
-Wydanie [0.1.16](linux-releases.md) udostępnia cztery programy wiersza poleceń. Do `xretractor`, `xqry` i `xtrdb` dołącza [`rql2svg`](../zalaczniki/opcje-wywolania/rql2svg.md), który rysuje plan zapytania. Do wykonywania zapytań w Pythonie wybierz [pakiet z PyPI](python-jupyter.md).
+Wydanie [0.1.17](linux-releases.md) udostępnia cztery programy wiersza poleceń. Do `xretractor`, `xqry` i `xtrdb` dołącza [`rql2svg`](../zalaczniki/opcje-wywolania/rql2svg.md), który rysuje plan zapytania. Do wykonywania zapytań w Pythonie wybierz [pakiet z PyPI](python-jupyter.md).
 
 | Sposób | Zastosowanie | Lokalizacja programów |
 | --- | --- | --- |
