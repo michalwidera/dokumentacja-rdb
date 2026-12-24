@@ -89,7 +89,7 @@ Wszystkie funkcje przyjmują jeden argument wyrażeniowy. Jedynym wyjątkiem jes
 
 ### Wynik, który nie jest skończoną liczbą
 
-Funkcja z grupy *Matematyczne* daje `NULL`, gdy jej wynik jest `NaN` albo nieskończonością, niezależnie od typu argumentu. Dla pola `v` typu `DOUBLE` wyrażenie `Sqrt(v)` daje `NULL` dla -1, a `log(v)` dla 0. Tak samo działają `v^0.5` i `exp(1000)`. Reguła obejmuje też argument, który już jest `NaN` albo nieskończonością, np. odczytany ze źródła `BINFILE`. Agregaty pomijają `NULL`, więc jedna ujemna próbka nie psuje średniej z okna.
+Funkcja z grupy *Matematyczne* daje `NULL`, gdy jej wynik jest `NaN` albo nieskończonością, niezależnie od typu argumentu. Dla pola `v` typu `DOUBLE` wyrażenie `Sqrt(v)` daje `NULL` dla -1, a `log(v)` dla 0. Tak samo działają `v^0.5` i `exp(1000)`. Reguła obejmuje też argument, który już jest `NaN` albo nieskończonością, np. odczytany ze źródła `BINFILE`, z jednym wyjątkiem: `exp` z minus nieskończoności daje 0. Agregaty pomijają `NULL`, więc jedna ujemna próbka nie psuje średniej z okna.
 
 Reguła nie obejmuje działań `+`, `-`, `*` i `/` nad `FLOAT` i `DOUBLE`: przepełnienie daje w nich nieskończoność. Dzielenie przez zero daje `NULL`.
 
