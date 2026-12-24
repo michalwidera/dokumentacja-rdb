@@ -87,6 +87,14 @@ Jedyną listą nazw i arności wspólną dla kompilatora i ewaluatora jest tabel
 
 Wszystkie funkcje przyjmują jeden argument wyrażeniowy. Jedynym wyjątkiem jest opcjonalna szerokość pola wynikowego w `to_string(wyrażenie : szerokość)`.
 
+### Wynik, który nie jest skończoną liczbą
+
+Funkcja z grupy *Matematyczne* daje `NULL`, gdy jej wynik jest `NaN` albo nieskończonością, niezależnie od typu argumentu. Dla pola `v` typu `DOUBLE` wyrażenie `Sqrt(v)` daje `NULL` dla -1, a `log(v)` dla 0. Tak samo działają `v^0.5` i `exp(1000)`. Reguła obejmuje też argument, który już jest `NaN` albo nieskończonością, np. odczytany ze źródła `BINFILE`. Agregaty pomijają `NULL`, więc jedna ujemna próbka nie psuje średniej z okna.
+
+Reguła nie obejmuje działań `+`, `-`, `*` i `/` nad `FLOAT` i `DOUBLE`: przepełnienie daje w nich nieskończoność. Dzielenie przez zero daje `NULL`.
+
+W wydaniach do 0.1.16 włącznie `Sqrt`, `log`, `log2`, `tan`, `Floor`, `Ceil`, `round`, `trunc` i `Abs` nad `FLOAT` i `DOUBLE` zwracają w tych przypadkach `NaN` albo nieskończoność, a średnia i suma okna z taką wartością też nie są skończone. Operator `^` nad `FLOAT` daje w nich nieskończoność, gdy wynik przekracza zakres tego typu.
+
 ### Predykaty i wartości brakujące
 
 - `isnull(x)` zwraca 1 dla `NULL` i 0 dla wartości obecnej;
