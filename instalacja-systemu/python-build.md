@@ -10,18 +10,20 @@ Potrzebne są zależności [budowy silnika](source-build.md), CPython 3.10+ z na
 scripts/python-venv.sh --python python3.12 --venv .venv-python312
 cmake -S . -B build/Debug-Python -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$PWD/build/Debug/generators/conan_toolchain.cmake" \
-  -DCMAKE_BUILD_TYPE=Debug -DRDB_PYTHON=ON -DRDB_RQL2SVG=OFF \
+  -DCMAKE_BUILD_TYPE=Debug -DRDB_PYTHON=ON -DRDB_HOST_INPUT=ON -DRDB_RQL2SVG=OFF \
   -DPython_EXECUTABLE="$PWD/.venv-python312/bin/python3"
 cmake --build build/Debug-Python --target _core --parallel 4
 ```
 
 W osobnym katalogu `build/Debug-Python` wyłączamy `RDB_RQL2SVG`, ponieważ do zbudowania samego `_core` nie potrzeba PyInstallera. Tak samo robią `pyproject.toml` i `docker/wheel/smoke.sh`.
 
+`RDB_HOST_INPUT=ON` włącza [rekordy z Pythona](../zalaczniki/python-jupyter-api.md#rekordy-z-pythona), tak jak w kołach. Opcja jest domyślnie wyłączona, a moduł zbudowany bez niej odrzuca `compile(inputs=...)`. Źródła do wydania 0.1.17 włącznie jej nie mają.
+
 Przykład zakłada istniejący, zgodny build Conan `build/Debug` z toolchainem i zależnościami; nie tworzy samodzielnie profilu Conan. Bez niego najpierw wykonaj procedurę [budowania ze źródeł](source-build.md). Dla istniejącego osobnego `build/Debug-Python` można wyczyścić wykrywanie poprzedniego interpretera:
 
 ```bash
 cmake -S . -B build/Debug-Python -U '_Python_*' -U nanobind_DIR \
-  -DRDB_PYTHON=ON -DRDB_RQL2SVG=OFF -DPython_EXECUTABLE="$PWD/.venv-python312/bin/python3"
+  -DRDB_PYTHON=ON -DRDB_HOST_INPUT=ON -DRDB_RQL2SVG=OFF -DPython_EXECUTABLE="$PWD/.venv-python312/bin/python3"
 cmake --build build/Debug-Python --target _core --parallel 4
 ```
 
@@ -102,4 +104,4 @@ Argument może być `aarch64` albo `all`. Skrypt kopiuje checkout bez ignorowany
 
 Po instalacji koła test `cibuildwheel` sprawdza wpisy `License-File` w metadanych i zawartość katalogu `.dist-info/licenses/`. Pliki `LICENSE`, `src/THIRD-PARTY-NOTICES.md` oraz `src/python/THIRD-PARTY-NOTICES.md` muszą być obecne i niepuste.
 
-`EXCLUDE_FROM_ALL` pozostawia `_core` poza zwykłym `ninja install`, a lista komponentów CPack nie zawiera `python`. Budowa wheel nie publikuje na PyPI ani nie wykonuje automatycznie [odbioru Colab](../zalaczniki/notebook-acceptance.md). Wheel macOS, CI publikacji i ingest pozostają odrębnymi etapami.
+`EXCLUDE_FROM_ALL` pozostawia `_core` poza zwykłym `ninja install`, a lista komponentów CPack nie zawiera `python`. Budowa wheel nie publikuje na PyPI ani nie wykonuje automatycznie [odbioru Colab](../zalaczniki/notebook-acceptance.md). Wheel macOS i CI publikacji pozostają odrębnymi etapami.

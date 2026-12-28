@@ -70,14 +70,59 @@ Osiem rekordów daje osiem slotów i czas logiczny 4 przy interwale 1/2. `Record
 | `record(stream, index)` | Kopia jednego rekordu; ujemny indeks liczy od końca |
 | `rows(stream, first=None, count=None)` | Iterator kopii rekordów; domyślnie od najstarszego zachowanego |
 | `close()`, `with Engine() as engine` | Zamyka plan i zwalnia jego zasoby; zwykłe zamknięcie jest idempotentne |
+| `compile(inputs=)`, `push()`, `close_input()`, `run(feed=)`, `pending_inputs`, `input_dtype()` | W wydaniach po 0.1.17: [rekordy z Pythona](#rekordy-z-pythona) |
 
-Domyślne `until_eof=True` wymusza `ONESHOT` wyłącznie na deklarowanych źródłach bez `LOOP` i zatrzymuje plan po slocie, w którym pierwsze z nich się wyczerpało (`end_of_input` staje się `True`, a kolejne `step()` zwraca `None`). Deklaracja z [`LOOP`](../konstrukcja-jezyka-zapytan/polecenie-declare-opcje-odczytu.md#loop) zawija się także przy `until_eof=True` i nigdy nie kończy planu; jeśli wszystkie deklarowane źródła planu mają `LOOP`, `until_eof=True` nie ma czego wyczerpać i plan wymaga budżetu, np. `run(slots=8)`, przerwania albo osiągnięcia horyzontu czasu. Przy `until_eof=False` źródła bez `ONESHOT` zawijają się po EOF, a jawne `ONESHOT` nadal działa (po końcu pliku daje rekordy `None`/`NULL`), lecz w obu przypadkach koniec pliku nie ustawia `end_of_input` i nie kończy `run()`. (Źródła `DEVICE` są w `Engine.compile()` odrzucane jako `CompileError`.) Nie utożsamiaj slotu z liczbą rekordów każdego strumienia: plan może mieć różne interwały i opóźnione początki.
+Domyślne `until_eof=True` wymusza `ONESHOT` wyłącznie na deklarowanych źródłach bez `LOOP` i zatrzymuje plan po slocie, w którym pierwsze z nich się wyczerpało (`end_of_input` staje się `True`, a kolejne `step()` zwraca `None`). Deklaracja z [`LOOP`](../konstrukcja-jezyka-zapytan/polecenie-declare-opcje-odczytu.md#loop) zawija się także przy `until_eof=True` i nigdy nie kończy planu; jeśli wszystkie deklarowane źródła planu mają `LOOP`, `until_eof=True` nie ma czego wyczerpać i plan wymaga budżetu, np. `run(slots=8)`, przerwania albo osiągnięcia horyzontu czasu. Przy `until_eof=False` źródła bez `ONESHOT` zawijają się po EOF, a jawne `ONESHOT` nadal działa (po końcu pliku daje rekordy `None`/`NULL`), lecz w obu przypadkach koniec pliku nie ustawia `end_of_input` i nie kończy `run()`. (Źródła `DEVICE` są w `Engine.compile()` odrzucane jako `CompileError`, chyba że strumień dostaje [rekordy z Pythona](#rekordy-z-pythona).) Nie utożsamiaj slotu z liczbą rekordów każdego strumienia: plan może mieć różne interwały i opóźnione początki.
 
 Nieudana rekompilacja również zamyka poprzedni plan; odmowa nie przywraca go. Po K2/K3 można poprawić żądanie i kompilować ponownie. Awaria podczas slotu ustawia `failed`; kolejne `step()` powtarza klasę awarii do rekompilacji. Dotychczasowe wyniki mogą pozostać czytelne po K4. K1 dodatkowo skazuje moduł do restartu interpretera.
 
 `compile`, `step`, `run` i odczyty rekordów zwalniają GIL. `run()` sprawdza sygnały Pythona co około 50 ms pomiędzy slotami i umożliwia `KeyboardInterrupt`; to nie jest gwarantowany maksymalny czas przerwania długiego slotu. Diagnostyka silnika trafia do `logging.getLogger("retractordb")`.
 
 Wyjątek z własnego handlera `logging` jest zgłaszany przez `sys.unraisablehook`; nie zastępuje pierwotnego błędu kompilacji i sam nie skazuje modułu do restartu. Test `test_logging_handler_failure_preserves_the_plan_error_and_next_compile` sprawdza, że po takim zdarzeniu można poprawić plan i uruchomić go ponownie.
+
+## Rekordy z Pythona
+
+W wydaniach po 0.1.17 plan może dostać rekordy wejściowe z Pythona zamiast z pliku lub urządzenia. `compile(rql, inputs=[...])` wskazuje deklarowane strumienie, które zasila Python. Tekst planu pozostaje taki, jaki uruchamia serwis. Źródła podanego w planie dla takiego strumienia silnik nie otwiera ani nie sprawdza, więc w notebooku można policzyć także plan ze źródłem `DEVICE`.
+
+```python
+import numpy as np
+import retractordb as rdb
+
+PLAN = """
+DECLARE a INTEGER STREAM src, 1/2 DEVICE '/dev/ttyUSB0'
+SELECT a*2 STREAM dst FROM src
+"""
+
+with rdb.Engine() as engine:
+    engine.compile(PLAN, inputs=["src"])
+    engine.push("src", [10, 20, 30])
+    engine.close_input("src")
+    assert engine.run() == 3
+    assert [row[0] for row in engine.rows("dst")] == [20, 40, 60]
+
+    samples = np.arange(100_000, dtype="int32")
+    engine.compile(PLAN, inputs=["src"])
+    assert engine.run(feed={"src": samples}) == 100_000
+```
+
+| Wywołanie | Kontrakt |
+| --- | --- |
+| `compile(rql, until_eof=True, *, inputs=(), input_limit_bytes=...)` | `inputs` przyjmuje tylko strumienie deklarowane, inna nazwa daje `ConfigError`. `LOOP`, `HOLD` i `DISPOSABLE` na takim strumieniu dają `CompileError`. `input_limit_bytes` ogranicza kolejkę każdego wejścia, domyślnie do 64 MiB |
+| `push(stream, block, *, nulls=None, nan_as_null=False)` | Kopiuje do kolejki cały blok albo nic; blok, który się nie mieści, daje `InputFull` |
+| `close_input(stream)` | Kończy wejście. Rekordy z kolejki zostaną jeszcze policzone, a niepodana reszta danych z `feed` jest porzucana |
+| `run(slots=None, *, feed=None)` | `feed` przypisuje wejściom dane: jeden blok, jak w `push()`, albo iterator bloków |
+| `pending_inputs` | Wejścia, na których rekordy czeka następny slot |
+| `input_dtype(stream)` | Upakowany dtype NumPy jednego rekordu wejścia |
+
+Te same rekordy dają te same wyniki, `slots_done`, `time` i `end_of_input`, gdy podaje je Python i gdy `BINFILE` czyta je z pliku. Podział na bloki nie ma znaczenia. Rekord `k` strumienia o interwale D należy do slotu o czasie `(k+1)*D`, tak jak rekord `k` z pliku. Różnice są dwie. Przy `until_eof=True` wejście z Pythona bez żadnego rekordu nie wykonuje ani jednego slotu, a pusty plik wykonuje jeden, z rekordem NULL. `record_count()` samej deklaracji podaje dla wejścia z Pythona liczbę zużytych rekordów, a dla pliku o jeden większą, bo plik jest czytany z wyprzedzeniem. Deskryptor zasilanej deklaracji ma `TYPE HOST`.
+
+Slot, dla którego brakuje rekordu, nie wykonuje się: `step()` zgłasza `InputPending`, a `run()` wraca z liczbą wykonanych slotów. Czas, wyniki i `failed` się nie zmieniają, a po `push()` wykona się ten sam slot. `None` ze `step()` nadal oznacza wyłącznie koniec wejścia. Przy `until_eof=True` slot czeka, dopóki kolejka któregokolwiek otwartego wejścia jest pusta, także wolniejszego, które w tym slocie nie ma rekordu. Przy `until_eof=False` czeka tylko na rekordy, które sam zużywa, a zamknięte wejście daje dalej rekordy NULL, więc podaj wtedy `slots`.
+
+`run(feed=...)` służy do dużych tablic i generatorów. Blok większy od kolejki trafia do niej w częściach, a po następny blok silnik sięga dopiero wtedy, gdy sloty zużyły poprzednie, więc iterator może nie mieć końca. Koniec danych zamyka wejście. Dane, których nie objęło `slots`, zostają przy planie i podaje je następne `run()` lub `step()`; do tego czasu `push()` do tego strumienia daje `ConfigError`. Wyjątek z iteratora albo odrzucony blok trafia do wywołującego i kończy ten `feed`, a wejście pozostaje otwarte.
+
+Blok to tablica 1D dla strumienia z jednym polem skalarnym, tablica `(rekordy, wartości)` dla pól liczbowych albo tablica strukturalna lub słownik kolumn z dokładnie tymi polami, które ma strumień. Pole całkowite przyjmuje tylko liczby całkowite ze swojego zakresu, a `STRING[N]` tekst do N bajtów. Niepasujący blok daje `ConfigError` i nie zmienia kolejki. NULL podaje się jawnie: maską `numpy.ma` albo, w `push()`, argumentem `nulls`. Zamaskowany element tablicy czyni całe pole NULL. NaN pozostaje wartością NaN, chyba że `push()` dostanie `nan_as_null=True`.
+
+Koła z wydań po 0.1.17 mają tę funkcję zawsze, a lokalny moduł tylko po budowie z `-DRDB_HOST_INPUT=ON` ([budowanie biblioteki](../instalacja-systemu/python-build.md#moduł-z-drzewa-budowy)). Wariant modułu podaje `retractordb._core.HOST_INPUT`; bez tej opcji `compile(inputs=...)` zgłasza `ConfigError` z jej nazwą. Kolejne kroki pokazuje notebook [`j6_push.ipynb`](https://github.com/michalwidera/retractordb/blob/master/api/python/notebooks/j6_push.ipynb).
 
 ## Katalog magazynu i dostęp offline
 
@@ -124,6 +169,8 @@ RetractorDBError
 +-- InternalError
 +-- NoSuchStream
 +-- StorageError
++-- InputPending
++-- InputFull
 ```
 
 | Klasa | Wynik w Pythonie | Stan po błędzie |
@@ -138,7 +185,9 @@ RetractorDBError
 
 `IOError.errno` zachowuje kod systemowy albo używa EIO bez kodu; `filename` jest ustawiane, gdy wywołanie przyjmowało ścieżkę jako argument. W innych przypadkach ścieżka może być w komunikacie. Błędy nazwy pola/strumienia, indeksu, konwersji tablic i sygnatury mogą dawać standardowe `KeyError`, `IndexError`, `ValueError` lub `TypeError`; nie każdy wyjątek dziedziczy po `RetractorDBError`.
 
-Rdzeń zwraca obsługiwalne błędy jako `rdb::Result<T>`; binding przekłada kategorię `Error` na powyższe klasy wyjątków Pythona. Błąd I/O przy odczycie deskryptora daje `IOError` z pierwotnym `errno`, a nie `CorruptDescriptor`; ta druga klasa dotyczy błędnej treści. Nieoczekiwany wyjątek C++ z wywołania rdzenia, np. `bad_alloc` lub `length_error`, daje `InternalError` i skaża moduł. Nie przechwytuj `InternalError` z zamiarem dalszego liczenia w tym samym kernelu.
+`InputPending` i `InputFull` (w wydaniach po 0.1.17) nie oznaczają awarii. Pierwszy mówi, że slot czeka na [rekord z Pythona](#rekordy-z-pythona), drugi, że blok nie mieści się w kolejce. Plan, kolejka i `failed` pozostają bez zmian.
+
+Rdzeń zwraca obsługiwalne błędy jako `rdb::Result<T>`; binding przekłada kategorię `Error` na powyższe klasy wyjątków Pythona. Błąd I/O przy odczycie deskryptora daje `IOError` z pierwotnym `errno`, a nie `CorruptDescriptor`; ta druga klasa dotyczy błędnej treści. Nieoczekiwany wyjątek C++ z wywołania rdzenia, np. `bad_alloc` lub `length_error`, daje `InternalError` i skaża moduł. Wyjątkiem jest brak pamięci w `push()`: daje `MemoryError`, a moduł pozostaje używalny. Nie przechwytuj `InternalError` z zamiarem dalszego liczenia w tym samym kernelu.
 
 `rdb::fatal()` i `RDB_ASSERT` wywołują osobny, niewracający handler procesu. Domyślnie kończy on hosta przez `abort` (SIGABRT), także kernel Jupyter; binding nie zamienia tej ścieżki na wyjątek Pythona. `xretractor` instaluje własny handler kończący proces z kodem 1 i sprzątaniem IPC. Handler jest polityką całego procesu, a nie pojedynczego Engine. `RDB_NOEXCEPT_CHECK=OFF` nie zmienia tego zachowania. Błędy w funkcji `noexcept` albo podczas destrukcji również nie mają ogólnej gwarancji przeżycia interpretera.
 
@@ -167,7 +216,7 @@ CPU/DLPack nie przypina buforów silnika i nie zapewnia przypiętej pamięci hos
 
 ## Ograniczenia planu osadzonego
 
-`compile()` odrzuca `DUMP`, `SYSTEM`, dyrektywę `ROTATION` (w komunikacie błędu oznaczaną identyfikatorem planu `:ROTATION`) oraz źródła `DEVICE` jako `CompileError`: wymagają stanu lub fazy wykonania serwisu, których Engine nie ma. Brak pliku wejścia daje opisany wyżej `IOError`. Push ingest z Pythona i cele mobilne nie są dostępne. Pełny serwis oraz jego konfiguracja pozostają domeną `xretractor`.
+`compile()` odrzuca `DUMP`, `SYSTEM`, dyrektywę `ROTATION` (w komunikacie błędu oznaczaną identyfikatorem planu `:ROTATION`) oraz źródła `DEVICE`, poza strumieniami z [`inputs`](#rekordy-z-pythona), jako `CompileError`: wymagają stanu lub fazy wykonania serwisu, których Engine nie ma. Brak pliku wejścia daje opisany wyżej `IOError`. Cele mobilne nie są dostępne. Pełny serwis oraz jego konfiguracja pozostają domeną `xretractor`.
 
 Osadzony silnik podlega temu samemu [horyzontowi osi czasu](../realizacja-zapytan/algorytm-przegladu-drzewa-zapytan.md#horyzont-osi-czasu). Próba wykonania slotu za horyzontem zgłasza `ConfigError` i ustawia stan `failed`. Opcja automatycznego restartu epoki dotyczy `xretractor`.
 
@@ -176,6 +225,7 @@ Osadzony silnik podlega temu samemu [horyzontowi osi czasu](../realizacja-zapyta
 | Obszar | Źródła w repozytorium silnika | Testy w `api/python/tests` |
 | --- | --- | --- |
 | Plan, EOF, rekompilacja i katalog | `src/embed/engine.cc`, `storageGuard.cc`, `src/python/module.cpp` | `test_engine.py`, C++ `ut_embedEngine` |
+| Rekordy z Pythona | `src/rdb/lib/facchost.cc`, `src/embed/engine.cc`, `retractordb/engine.py`, `retractordb/records.py` | `test_push.py`, C++ `ut_facchost`, `ut_embedEngine` |
 | Deskryptory i odczyt offline | `src/python/module.cpp`, `src/rdb/lib/descriptor.cc` | `test_descriptor.py`, `test_storage.py` |
 | K1-K7 i powtórne użycie | `src/include/rdb/error.hpp`, `src/rdb/lib/error.cc`, `src/include/fatalError.hpp`, `src/python/module.cpp` | `test_error_classes.py`, `test_fatal_paths.py`, `test_reentry.py` |
 | Kopie, okna i urządzenia | `retractordb/engine.py`, `retractordb/torch.py`, `src/python/module.cpp` | `test_window.py` |
