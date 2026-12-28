@@ -210,9 +210,69 @@ Kolejność `fields` określa oś wartości; tablice numeryczne są spłaszczane
 
 `retractordb.torch.as_tensor(window, device="cpu")` współdzieli pamięć CPU; jawny inny `device` wykonuje transfer i kopię. `StreamDataset(engine, stream, fields=..., window=..., stride=1, dtype=torch.float32, device="cpu")` daje elementy `(size, wartości)`. Każda iteracja odczytuje bieżące wyniki, więc nowe sloty mogą dodać okna do kolejnej epoki.
 
-Używaj `DataLoader(..., num_workers=0)`. Worker jest odrzucany przed dostępem do silnika; `fork` oraz tworzenie Engine w initializerze workera nie należą do kontraktu tego datasetu. Serializuj wszystkie wywołania jednej instancji, również odczyty, właściwości, `compile()` i `close()` podczas `run()`. GIL nie chroni stanu silnika; równoczesna kompilacja lub wykonanie osobnych instancji nie ma ogólnej gwarancji bezpieczeństwa wątkowego.
+Dla `StreamDataset` używaj `DataLoader(..., num_workers=0)`. Worker jest odrzucany przed dostępem do silnika; `fork` oraz tworzenie Engine w initializerze workera nie należą do kontraktu tego datasetu. Serializuj wszystkie wywołania jednej instancji, również odczyty, właściwości, `compile()` i `close()` podczas `run()`. GIL nie chroni stanu silnika; równoczesna kompilacja lub wykonanie osobnych instancji nie ma ogólnej gwarancji bezpieczeństwa wątkowego.
 
-CPU/DLPack nie przypina buforów silnika i nie zapewnia przypiętej pamięci hosta dla CUDA. Transfer na CUDA jest osobną operacją. MPS odrzuca float64 przed transferem; wybierz float32. Test CPU tej odmowy nie jest odbiorem sprzętowym MPS. Demonstracja Colab T4 z #448 używa CUDA, fp16 i GradScaler; nie stanowi dowodu dla wszystkich urządzeń. DeviceWindowLoader i odbiór MPS pozostają opcjonalnymi dalszymi zadaniami.
+CPU/DLPack nie przypina buforów silnika i nie zapewnia przypiętej pamięci hosta dla CUDA. Transfer na CUDA jest osobną operacją. MPS odrzuca float64 przed transferem; wybierz float32. Test CPU tej odmowy nie jest odbiorem sprzętowym MPS. Demonstracja Colab T4 z #448 używa CUDA, fp16 i GradScaler; nie stanowi dowodu dla wszystkich urządzeń.
+
+### Okna składane na urządzeniu
+
+W wydaniach po 0.1.17 `retractordb.torch.DeviceWindowLoader` przenosi rekordy strumienia na urządzenie raz i dopiero tam składa z nich batche okien. `StreamDataset` w każdej epoce tworzy wszystkie okna w pamięci hosta, więc transfer i pamięć rosną z liczbą i długością okien. Tutaj rosną tylko z liczbą rekordów. Okna są takie same jak w `Engine.window()` dla tych samych rekordów, a przy `shuffle=False` mają też tę samą kolejność.
+
+```python
+import numpy as np
+import torch
+import retractordb as rdb
+from retractordb.torch import DeviceWindowLoader
+
+samples = np.sin(np.arange(1500) / 10).astype("float32")
+
+with rdb.Engine() as engine:
+    engine.compile("""
+        DECLARE x FLOAT STREAM src, 1/100 TEXTFILE 'x.txt'
+        SELECT x*2 STREAM dst FROM src
+    """, inputs=["src"])
+    engine.push("src", samples[:1000])
+    engine.run()
+
+    loader = DeviceWindowLoader(engine, "dst", fields=["dst_0"], window=64, batch_size=32)
+    model = torch.nn.Linear(63, 1).to(loader.device)
+    optimizer = torch.optim.SGD(model.parameters(), lr=0.01)
+    for epoch in range(2):
+        for batch in loader:  # (do 32 okien, 64 rekordy, 1 wartość) na loader.device
+            optimizer.zero_grad()
+            loss = torch.nn.functional.mse_loss(model(batch[:, :-1, 0]), batch[:, -1])
+            loss.backward()
+            optimizer.step()
+        if epoch == 0:
+            engine.push("src", samples[1000:])
+            engine.run()
+            assert loader.refresh() == 500
+    assert loader.record_count == 1500 and loader.window_count == 1437
+```
+
+| Element API | Kontrakt |
+| --- | --- |
+| `DeviceWindowLoader(engine, stream, *, fields, window, stride=1, batch_size=256, device=None, dtype=torch.float32, shuffle=True, generator=None, drop_last=False, max_records=None)` | Od razu czyta rekordy, które strumień ma w tej chwili. `device=None` wybiera dostępny akcelerator, a bez niego CPU; wymaga torch 2.6 lub nowszego, na starszym podaj urządzenie jawnie |
+| `for batch in loader`, `len(loader)` | Batche `(okna, window, wartości)` na urządzeniu i ich liczba. Iteruj po loaderze bezpośrednio, bez `DataLoader` |
+| `refresh()` | Dociąga rekordy, które przybyły od ostatniego odczytu, i zwraca ich liczbę. Poza utworzeniem loadera to jedyne wywołanie, które sięga do silnika |
+| `first_record`, `record_count`, `window_count` | Indeks najstarszego rekordu na urządzeniu, liczba rekordów i liczba okien |
+| `transferred_bytes` | Bajty przesłane z hosta na urządzenie od utworzenia loadera |
+
+Epoka obejmuje rekordy z chwili `iter()`, więc `refresh()` wywołane w jej trakcie widać dopiero w następnej. Batch jest kopią i wolno go zmieniać. Gdy rekordów jest mniej niż `window`, epoka nie ma żadnego batcha i nie jest to błąd. Tasowanie odbywa się na urządzeniu; aby je powtórzyć, podaj `generator` utworzony na tym samym urządzeniu.
+
+Rekordy raz przeczytane zostają na urządzeniu także wtedy, gdy strumień już je usunął. `max_records` zostawia tylko najnowsze i odcina wielokrotność `stride`, dzięki czemu pozostałe okna się nie przesuwają. Blok na urządzeniu może zajmować dwa razy więcej miejsca, niż potrzebują jego rekordy. Jeśli strumień usunął rekordy, których loader nie zdążył przeczytać, `refresh()` zgłasza `RetentionGap` (podklasa `IndexError`) i niczego nie zmienia. Okna nigdy nie przechodzą przez taką lukę; nowy loader zacznie od najstarszego zachowanego rekordu.
+
+> **⚠️ Ostrzeżenie**
+>
+> Loader należy do jednego planu: po każdym `compile()` utwórz nowy. `refresh()` odmawia (`IndexError`) tylko wtedy, gdy nowy plan ma mniej rekordów, niż loader już przeczytał. W pozostałych przypadkach stare rekordy zostają w loaderze bez żadnego błędu, same albo razem z nowymi ([#729](https://github.com/michalwidera/retractordb/issues/729)).
+
+| Urządzenie | Zachowanie |
+| --- | --- |
+| CUDA | Rekordy przechodzą przez wielokrotnie używany bufor w przypiętej pamięci hosta i są kopiowane na osobnym strumieniu CUDA, więc kopia nie czeka na trening, który jest już w kolejce |
+| MPS | Bez przypinania pamięci. `float64` daje `ValueError`, zanim cokolwiek trafi na urządzenie; użyj `float32`. Gdy model używa operacji, której MPS nie ma, ustaw `PYTORCH_ENABLE_MPS_FALLBACK=1` |
+| CPU | Ta sama klasa i te same wyniki, bez akceleratora |
+
+`refresh()` podlega tym samym regułom wątków co inne wywołania silnika: wywołuj je w wątku, który prowadzi `Engine`. W workerze `DataLoader` jest odrzucane jako `ValueError`. Obie ścieżki na swoim urządzeniu porównasz skryptem [`bench_feed.py`](https://github.com/michalwidera/retractordb/blob/master/api/python/benchmarks/bench_feed.py), a próby na CUDA i MPS opisuje [#723](https://github.com/michalwidera/retractordb/pull/723).
 
 ## Ograniczenia planu osadzonego
 
@@ -228,7 +288,7 @@ Osadzony silnik podlega temu samemu [horyzontowi osi czasu](../realizacja-zapyta
 | Rekordy z Pythona | `src/rdb/lib/facchost.cc`, `src/embed/engine.cc`, `retractordb/engine.py`, `retractordb/records.py` | `test_push.py`, C++ `ut_facchost`, `ut_embedEngine` |
 | Deskryptory i odczyt offline | `src/python/module.cpp`, `src/rdb/lib/descriptor.cc` | `test_descriptor.py`, `test_storage.py` |
 | K1-K7 i powtórne użycie | `src/include/rdb/error.hpp`, `src/rdb/lib/error.cc`, `src/include/fatalError.hpp`, `src/python/module.cpp` | `test_error_classes.py`, `test_fatal_paths.py`, `test_reentry.py` |
-| Kopie, okna i urządzenia | `retractordb/engine.py`, `retractordb/torch.py`, `src/python/module.cpp` | `test_window.py` |
+| Kopie, okna i urządzenia | `retractordb/engine.py`, `retractordb/torch.py`, `src/python/module.cpp` | `test_window.py`, `test_device_loader.py` |
 | Izolacja i zgodność logiczna | `src/embed/engine.cc`, `src/retractor/lib/dataModel.cpp` | `test_isolation.py`, `test_reference.py` |
 
 Ścieżki `retractordb/*.py` są względem `api/python/`. Nazwy testów określają pokrycie, nie deklarują wykonania na wszystkich platformach. `test_reference.py` porównuje wspólny zakres z `xretractor -u`, włącznie ze schematem, NULL, metadanymi i logicznym harmonogramem; nie mierzy czasu rzeczywistego. Odmowę brakującego źródła sprawdzają osobno `test_engine.py`, `ut_embedEngine` i `it_untileof_stop-missing-sources` (#488). Funkcje tylko serwisowe pozostają poza tym porównaniem. Warunki i wyniki konkretnego odbioru należy zapisać osobno.
