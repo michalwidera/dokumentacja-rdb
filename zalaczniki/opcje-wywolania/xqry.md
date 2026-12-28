@@ -270,6 +270,20 @@ Kontrola plików jest wstępna: między odpowiedzią `OK` na `--reset` a rzeczyw
 
 Jeżeli celem jest instancja usługowa, serwer próbuje także zapisać zaakceptowaną treść do jej pliku startowego. Niepowodzenie zapisu jest logowane i nie zatrzymuje nowego planu, lecz po restarcie usługa może wrócić do poprzedniej treści. Odpowiedź `OK` nie gwarantuje trwałości planu; szczegóły opisuje [kontrakt usługi i wymiany planu](xretractor.md#usługa-i-wymiana-planu).
 
+### Brak potwierdzenia przyjęcia planu
+
+Serwer odpowiada na `--reset` dopiero po sprawdzeniu całego planu. Klient czeka na tę odpowiedź najwyżej `ipc.client_response_max_fails` razy 10 ms, domyślnie 3 s. Gdy jej nie dostanie, kończy się kodem `71` i komunikatem:
+
+```
+xqry: plan reload not confirmed at reset-commit: server not found; the server may still have accepted the plan, check it with 'xqry -d'
+```
+
+To nie jest odmowa: serwer mógł przyjąć plan już po upływie tego czasu. Zanim ponowisz polecenie, sprawdź przez `xqry -d`, czy działają strumienie starego, czy nowego planu. Jeżeli sprawdzanie planu trwa dłużej, np. na wolnej maszynie, zwiększ `ipc.client_response_max_fails` w konfiguracji klienta.
+
+Komunikat `plan reload not confirmed` z etapem `reset-begin` albo `reset-chunk` oznacza, że plan nie dotarł do serwera w całości. Takie polecenie nie zmienia działającego planu.
+
+Wydania do 0.1.17 włącznie zgłaszają brak odpowiedzi jak odmowę z pustym powodem: `plan reload refused at reset-commit:`.
+
 ### Reguła `DO SYSTEM` nie przechodzi tym kanałem
 
 Plan zawierający regułę `DO SYSTEM` jest odrzucany **w całości**, z podaniem nazwy reguły i powodu:
@@ -333,7 +347,7 @@ Skrypt powinien rozróżniać przyczyny po kodzie, a szczegóły czytać ze `std
 | `EINVAL` | `22` | Odmowa argumentów, niejednoznaczny wybór instancji lub niepoprawne `RDB_NAMESPACE`. |
 | `ENOMSG` | `42` | `no data in stream`: subskrypcja skończyła się bez ani jednego rekordu. |
 | `ENOSR` | `63` | `server did not create the client response queue`: serwer odmówił subskrypcji lub nie utworzył kolejki. |
-| `EPROTO` | `71` | Odmowa `--reset` (`plan reload refused at ...`) albo brak poprawnej odpowiedzi na `--hello`. |
+| `EPROTO` | `71` | Odmowa `--reset` (`plan reload refused at ...`), [brak potwierdzenia](#brak-potwierdzenia-przyjęcia-planu) przyjęcia planu (`plan reload not confirmed at ...`) albo brak poprawnej odpowiedzi na `--hello`. |
 | `ECONNABORTED` | `103` | `server dropped this client: it did not keep up with the stream`: serwer działa, ale odciął zbyt wolnego odbiorcę. |
 | `ETIMEDOUT` | `110` | Serwer nie odpowiedział w terminie, także na `--kill`, albo działa, lecz strumień zamilkł. Przyczynę podaje komunikat. |
 | `ECANCELED` | `125` | `server is shutting down`: polecenie trafiło w zamykanie instancji. |
