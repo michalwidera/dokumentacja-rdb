@@ -1,6 +1,6 @@
 # Klauzula VOLATILE
 
-Klauzula `VOLATILE` w poleceniu `SELECT` tworzy strumień przechowywany w pamięci. Na dysku pojawia się jedynie plik deskryptora `.desc` opisujący schemat danych - same dane nigdy nie są zapisywane.
+Klauzula `VOLATILE` w poleceniu `SELECT` tworzy strumień przechowywany w pamięci. Na dysku pojawia się jedynie plik deskryptora `.desc` opisujący schemat danych. Same dane i ich indeks `NULL` (plik `.meta`) nie są zapisywane. Wydania do 0.1.17 włącznie [tworzą także `.meta`](../../architektura-systemu-przetwarzania-danych/format-zapisu-danych/pliki.md#plik-metadanych-meta).
 
 ## Domyślna ulotność i wyjątek PERSISTENT
 
@@ -51,6 +51,7 @@ Pierścień ma pojemność `max(RETENTION n, potrzeba planu, 1)` i wlicza się d
 | Pierwszeństwo nad `STORAGE` | tak                                      | -                                       |
 | Deskryptor na dysku  | tak                                             | tak                                     |
 | Dane na dysku        | nie                                             | nie                                     |
+| Indeks `.meta` na dysku | nie                                          | nie                                     |
 
 `VOLATILE` przydaje się gdy wynik zapytania jest pobierany przez `xqry` na bieżąco i historia nie jest potrzebna - np. aktualna wartość czujnika udostępniana przez system operacyjny.
 

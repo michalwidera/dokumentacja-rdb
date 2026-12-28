@@ -174,7 +174,7 @@ warning: 'pomiar' holds 40 record(s), but its index 'pomiar.meta' describes 30; 
 
 Odczyt działa dalej, a kod wyjścia pozostaje równy `0`. Rekord, którego indeks nie opisuje, jest pokazywany bez znaczników `NULL`, więc zero może być wtedy polem `NULL`. `write` i `append` odmawiają, bo dopisany rekord dostałby znaczniki innego rekordu. Zapis przywraca `purge`, które usuwa wszystkie rekordy, albo odtworzenie właściwego `.meta` z kopii.
 
-Dla strumienia `VOLATILE` ostrzeżenia nie ma: jego dane nigdy nie trafiają na dysk, a zachowany `.meta` można obejrzeć poleceniem `meta`. Dopisywanie do niego również wymaga `purge`.
+Dla strumienia w pamięci (`VOLATILE`, `STORAGE MEMORY`) ostrzeżenia nie ma, bo na dysku zostaje po nim tylko `.desc`. `size` podaje wtedy zero rekordów, a `meta` wypisuje `meta file not found`. Wydania do 0.1.17 włącznie zostawiają także `.meta`, który można obejrzeć poleceniem `meta`; w 0.1.17 dopisywanie do takiego magazynu wymaga `purge`.
 
 Wydania do 0.1.16 włącznie nie porównują tych liczb: bez ostrzeżenia pokazują `NULL` jako zero i przyjmują zapis.
 
@@ -287,7 +287,7 @@ Po rozpoczęciu sesji błąd polecenia nie kończy programu ani nie zmienia kodu
 | `append: storage: '...' is a rotation archive, which is read-only`, `rox: a rotation archive is read-only` | Zmiana archiwum `.old<N>`. To samo dotyczy `write: ...`, `purge: ...` i `quitdrop`. | Aby zmienić dane, skopiuj pliki archiwum pod nazwy bez `.old<N>`. |
 | `open: cannot open output file '....old<N>': No such file or directory`, `open: groupFile: no retention segments of archive '...'` | Nie ma archiwum o tym numerze. | Listę archiwów pokazuje `xtrdb -s nazwa`. |
 | `open: storage: '...' cannot be opened - a ... stream has no rotation archives` | Strumienie `VOLATILE` i źródła deklarowane nie podlegają rotacji. | Otwórz strumień pod jego nazwą, bez `.old<N>`. |
-| `meta file not found: ...` | Magazyn nie ma pliku `.meta`. Dla źródła deklarowanego to stan poprawny. | Dla magazynu wynikowego sprawdź katalog `storage` i kompletność skopiowanych plików. |
+| `meta file not found: ...` | Magazyn nie ma pliku `.meta`. Dla źródła deklarowanego i strumienia w pamięci to stan poprawny. | Dla magazynu wynikowego sprawdź katalog `storage` i kompletność skopiowanych plików. |
 | `warning: unexpected meta payload alignment`, `truncated entry at index: ...` | `metaraw` znalazło na końcu pliku `.meta` niepełny wpis, zwykle po przerwanym zapisie. | Wcześniejsze wpisy są poprawne i nadal używane. Porównaj liczbę rekordów z `meta` i `size`. |
 | `record out of range - read command`, `record out of range - list command`, `record out of range - Check append command.` | Indeks jest ujemny albo wykracza poza liczbę rekordów. | Sprawdź `size`. Nowy rekord dopisuje `append`, nie `write`. |
 | `read: storage::read: cannot read directly from a declared (DEVICE/TEXTSOURCE) storage` | Źródła deklarowanego nie można czytać od wskazanej pozycji. | Powtarzaj `rread 0`. |

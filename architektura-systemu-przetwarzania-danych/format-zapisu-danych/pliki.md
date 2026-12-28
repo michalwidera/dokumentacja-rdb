@@ -207,6 +207,10 @@ Wzorzec null żyje w payloadzie i w indeksie `.meta`, czyli wewnątrz silnika. Z
 
 Plik `.meta` to indeks wartości null i przerw w transmisji. Przechowuje informację o tym, które pola rekordów mają wartość null i gdzie wystąpiły przerwy - bez duplikowania samych danych.
 
+Strumienie w pamięci (`VOLATILE`, `STORAGE MEMORY` i substraty z `SUBSTRAT 'memory'`) nie mają pliku `.meta`. Ich indeks działa tak samo, ale istnieje tylko w pamięci silnika i znika razem ze strumieniem. Na dysku zostaje po nich sam deskryptor `.desc`.
+
+Wydania do 0.1.17 włącznie zapisują także indeks strumieni w pamięci, przy każdym rekordzie. Plik `.meta` pozostawiony przez takie wydanie znika przy starcie planu, po `xqry --reset` i przy dołączeniu strumienia o tej nazwie zapytaniem ad hoc.
+
 ### Format pliku
 
 | Pozycja    | Zawartość                                  | Rozmiar  |
