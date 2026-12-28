@@ -262,9 +262,7 @@ Epoka obejmuje rekordy z chwili `iter()`, więc `refresh()` wywołane w jej trak
 
 Rekordy raz przeczytane zostają na urządzeniu także wtedy, gdy strumień już je usunął. `max_records` zostawia tylko najnowsze i odcina wielokrotność `stride`, dzięki czemu pozostałe okna się nie przesuwają. Blok na urządzeniu może zajmować dwa razy więcej miejsca, niż potrzebują jego rekordy. Jeśli strumień usunął rekordy, których loader nie zdążył przeczytać, `refresh()` zgłasza `RetentionGap` (podklasa `IndexError`) i niczego nie zmienia. Okna nigdy nie przechodzą przez taką lukę; nowy loader zacznie od najstarszego zachowanego rekordu.
 
-> **⚠️ Ostrzeżenie**
->
-> Loader należy do jednego planu: po każdym `compile()` utwórz nowy. `refresh()` odmawia (`IndexError`) tylko wtedy, gdy nowy plan ma mniej rekordów, niż loader już przeczytał. W pozostałych przypadkach stare rekordy zostają w loaderze bez żadnego błędu, same albo razem z nowymi ([#729](https://github.com/michalwidera/retractordb/issues/729)).
+Loader należy do jednego planu: po każdym `compile()`, także nieudanym, utwórz nowy. `refresh()` starego loadera zgłasza `IndexError` i niczego w nim nie zmienia.
 
 | Urządzenie | Zachowanie |
 | --- | --- |
