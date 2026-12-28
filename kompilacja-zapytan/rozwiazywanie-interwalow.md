@@ -25,7 +25,7 @@ pętla:
     jeśli resolvedThisPass == 0: błąd (cykl w grafie)
 ```
 
-Wywołanie `qTree::sort()` porządkuje węzły według interwału, a nie topologicznie. Producent nie musi więc poprzedzać konsumenta. Interwał wyznaczony wcześniej w tej samej rundzie jest od razu dostępny dla kolejnych zapytań.
+Wywołanie `qTree::sort()` porządkuje węzły według interwału, a nie topologicznie. Producent nie musi więc poprzedzać konsumenta. Węzły o równym interwale są ułożone według nazwy, porównywanej bajt po bajcie, dlatego kolejność odwiedzin jest taka sama na każdej platformie i nie zależy od kolejności zapytań w pliku. Interwał wyznaczony wcześniej w tej samej rundzie jest od razu dostępny dla kolejnych zapytań.
 
 W poprawnym grafie acyklicznym każda runda z nierozwiązanymi węzłami rozwiązuje co najmniej jeden z nich: wśród tych węzłów istnieje taki, którego wszystkie źródła są już rozwiązane. Znane interwały pozostają znane, więc liczba nierozwiązanych węzłów maleje. Jeśli po rundzie nadal istnieją nierozwiązane węzły, ale `resolvedThisPass == 0`, występuje cykl - patrz [Wykrywanie pętli](wykrywanie-petli.md). Niepoprawny argument operatora lub wynik poza zakresem reprezentacji powoduje osobną odmowę kompilacji.
 
@@ -119,6 +119,6 @@ SELECT str1[0] STREAM str1 FROM core0
 SELECT str2[0] STREAM str2 FROM str1
 ```
 
-Oba strumienie wynikowe mają interwał `1/10`. Jeśli w danej rundzie `str1` zostanie odwiedzony przed `str2`, oba interwały mogą zostać wyznaczone w tej samej rundzie. Jeśli kolejność będzie odwrotna, `str2` poczeka do następnej rundy, ponieważ przy jego odwiedzeniu interwał `str1` nie był jeszcze znany.
+Oba strumienie wynikowe mają interwał `1/10`. Dopóki nie są rozwiązane, mają w planie interwał zero, więc o kolejności odwiedzin decyduje nazwa: `str1` stoi przed `str2` i oba interwały zostają wyznaczone w tej samej rundzie. Gdyby nazwa producenta wypadała po nazwie konsumenta, konsument poczekałby do następnej rundy, ponieważ przy jego odwiedzeniu interwał producenta nie byłby jeszcze znany.
 
 Iteracja uniezależnia wynik od kolejności odwiedzania węzłów po sortowaniu według interwału. Kolejność zapisania zapytań w pliku nie narzuca kolejności ich rozwiązywania. Gdyby ten etap przetwarzał graf w rzeczywistym porządku topologicznym, cały poprawny łańcuch zależności można byłoby rozwiązać w jednym przejściu.

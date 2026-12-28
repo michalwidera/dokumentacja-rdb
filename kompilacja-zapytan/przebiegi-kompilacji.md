@@ -193,6 +193,8 @@ Stosuje `[storage] default_retention` do strumieni `DEFAULT` i `DIRECT` bez jawn
 
 Bezwarunkowo przywraca końcowy porządek producent–konsument. Jest to część poprawności wykonania, nie kosmetyka prezentacji planu: interwał wyniku `#` jest mniejszy od interwałów wejść, więc wcześniejsze sortowanie po interwale może przesunąć konsumenta przed producentów.
 
+Kolejność węzłów niezależnych od siebie wynika z wcześniejszego sortowania według interwału i nazwy. Ten sam plan ma więc na każdej platformie ten sam wydruk `xretractor -c` i tę samą kolejność przetwarzania w slocie, a przestawienie zapytań w pliku ich nie zmienia. W wydaniach do 0.1.17 włącznie kolejność węzłów o równym interwale mogła zależeć od kolejności zapytań w pliku, a w większych planach także od biblioteki standardowej, z którą zbudowano silnik.
+
 Przebiegi przepisujące plan są dodatkowo otoczone kontrolą `verifyUserFieldNamesPreserved()`. Optymalizacja może zmieniać i usuwać substraty wewnętrzne, ale nie może zmienić nazw pól żadnego publicznego strumienia, ponieważ trafiają one do obserwowalnego deskryptora `.desc`.
 
 

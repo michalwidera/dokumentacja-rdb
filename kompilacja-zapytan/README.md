@@ -18,7 +18,7 @@ Kolejność `DECLARE` i `SELECT` w pliku nie ma znaczenia: zapytanie może odwo�
 
 Parser buduje wewnętrzną reprezentację `qTree` - `std::vector<query>` - dopisując po jednym elemencie dla każdej instrukcji `DECLARE`, `SELECT` i dyrektywy konfiguracyjnej, w kolejności z pliku i bez sortowania. Dyrektywy otrzymują w `qTree` wewnętrzne identyfikatory poprzedzone dwukropkiem (`:STORAGE` z końcowym ukośnikiem `/` przy ścieżce, `:SUBSTRAT`, `:ROTATION` oraz `:DEFAULT` z wartością `VOLATILE`), i w tej postaci pojawiają się później w wydruku planu `xretractor -c`. Element `SELECT` niesie schemat pól z programami stosowymi oraz program klauzuli `FROM` wskazujący strumienie źródłowe. Interwał czasowy (delta) jest na tym etapie znany tylko dla deklaracji `DECLARE`; dla zapytań `SELECT` wyznacza go kompilator. Szablon generatora `STREAM nazwa[N]` jest jeszcze jednym elementem, stałe `LET` są rozwijane w parserze bez tworzenia węzła, zmienne `VAR` trafiają do osobnej tablicy zmiennych `qTree`, a reguła `RULE` nie tworzy własnego elementu - trafia na listę reguł swojego strumienia.
 
-Kolejność wektora zmienia się w trakcie kompilacji: `expandSchemaWildcards` porządkuje go topologicznie przed rozwinięciem schematów, a rozwiązanie interwałów sortuje go według delty. Końcowe sortowanie ponownie zapewnia porządek topologiczny (producent przed konsumentem).
+Kolejność wektora zmienia się w trakcie kompilacji: `expandSchemaWildcards` porządkuje go topologicznie przed rozwinięciem schematów, a rozwiązanie interwałów sortuje go według delty (przy równych deltach według nazwy strumienia). Końcowe sortowanie ponownie zapewnia porządek topologiczny (producent przed konsumentem).
 
 ### Etapy kompilacji
 
