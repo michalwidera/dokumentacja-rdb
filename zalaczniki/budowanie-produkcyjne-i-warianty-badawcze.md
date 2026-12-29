@@ -212,6 +212,25 @@ Filtr `-E` wyłącza z `nightly-sanitize` tylko `it_packaging`: CPack kompresuj�
 
 Na rozwojowym porcie Apple gotowym wejściem jest `scripts/macos-build.sh --sanitize`. Zwykły przebieg testów bez Valgrinda nie włącza sanitizerów automatycznie. `scripts/macos-build.sh release` wybiera konfigurację Release, ale nie realizuje produkcyjnego kontraktu `buildrdb.sh release`. Pełny przebieg i ograniczenia opisuje [środowisko rozwojowe Apple](../instalacja-systemu/source-build.md#środowisko-rozwojowe-apple).
 
+## Limit czasu muteksu kolejek IPC
+
+Kolejki poleceń i odpowiedzi chroni muteks trzymany tylko na czas kopiowania jednego komunikatu. Proces zatrzymany w tej chwili nie zwolniłby go aż do wznowienia, dlatego czekanie na muteks ma limit. Poniższe opcje podaje się przy konfiguracji CMake. Nie ma ich w `retractor.toml`, w wyniku `--build-info` ani wśród opcji `buildrdb.sh`. Wydania do 0.1.17 włącznie ich nie mają.
+
+| Opcja CMake | Domyślnie | Znaczenie |
+| --- | --- | --- |
+| `RDB_IPC_LOCK_TIMEOUT_MS` | `200` | Limit czekania w milisekundach, dodatnia liczba całkowita; inna wartość kończy konfigurację błędem. Mniejszy limit skraca przestój silnika przy zatrzymanym kliencie, ale może odciąć sprawnego klienta, którego system wywłaszczył w czasie kopiowania. |
+| `RDB_IPC_GENERIC_EMULATION` | `OFF` | Wartość `ON` wybiera muteksy używane na platformach, które nie wykrywają śmierci właściciela, np. na rozwojowym porcie Apple. Służy do sprawdzania tej ścieżki na Linuksie i nie nadaje się do produkcji. `buildrdb.sh release` zawsze ustawia `OFF`. |
+
+Zmiana wymaga przebudowania wszystkich programów. Serwer i klienci muszą mieć tę samą wartość `RDB_IPC_GENERIC_EMULATION`, bo zmienia ona rodzaj muteksu w pamięci dzielonej. Próba emulacji w katalogu `build/Debug`:
+
+```bash
+cmake -DRDB_IPC_GENERIC_EMULATION=ON .
+ninja
+ctest -R '^ut_ipcServer$'
+```
+
+CMake zapamiętuje obie wartości w `CMakeCache.txt`, więc po próbie przywróć `OFF` i przebuduj katalog. Skutki limitu dla serwera i klientów opisują [Błędy wykonania](../realizacja-zapytan/bledy-wykonania.md#pełne-porzucone-i-ponownie-używane-kolejki-klientów).
+
 ## Opcjonalne API klienckie
 
 Katalog `api/` jest rozwijany i testowany razem z silnikiem, ale nie należy do domyślnego produktu. Zwykłe cele `ninja`, `ninja install`, `ninja test` oraz `ninja package` pozostawiają biblioteki i testy API poza wynikiem.

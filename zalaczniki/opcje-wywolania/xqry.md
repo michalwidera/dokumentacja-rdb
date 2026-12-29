@@ -123,9 +123,13 @@ str1  | 1/30     | 0    | 0     |               | 0
 
 `--detail strumień` pokazuje oryginalne zapytanie i pola. Modyfikator `--yaml` przełącza `--dir`, `--detail`, `--vars` i `--bus` na dokument `apiVersion: xqry/v1`; nie jest samodzielnym poleceniem. Nieznany strumień kończy działanie kodem `2`.
 
-Odpowiedzi na polecenia są dopasowywane do konkretnego żądania klienta. Budżet czasu `ipc.client_response_max_fails` obejmuje wysłanie polecenia i odebranie odpowiedzi; pełna kolejka poleceń kończy się odmową po upływie tego terminu. Odpowiedź porzucona przez zabitego klienta może zostać odzyskana bez blokowania kolejnych klientów.
+Odpowiedzi na polecenia są dopasowywane do konkretnego żądania klienta. Budżet czasu `ipc.client_response_max_fails` obejmuje wysłanie polecenia i odebranie odpowiedzi; kolejka poleceń pełna lub zablokowana przez zatrzymany proces kończy się odmową po upływie tego terminu. Odpowiedź porzucona przez zabitego klienta może zostać odzyskana bez blokowania kolejnych klientów.
 
 Oczekiwanie na miejsce w kolejce komend używa nieblokujących prób wysłania i wspólnego terminu liczonego zegarem monotonicznym. Chwilowo pełna kolejka może więc przyjąć komendę, jeśli miejsce zwolni się przed terminem; nie jest odrzucana natychmiast. Przypadki obu wyników sprawdza `ut_ipcClient`.
+
+Serwer zatrzymany (`Ctrl+Z`, `SIGSTOP`, debugger) może trzymać muteks kolejki poleceń. Jedna próba wysłania czeka na niego najwyżej 200 ms, a klient ponawia próby do wspólnego terminu, domyślnie 3 s; ostatnia może go przekroczyć o te 200 ms. Potem polecenie kończy się jak przy braku odpowiedzi serwera, np. `xqry --dir` kodem `110`, a dziennik klienta zawiera wpis `command queue '...' stayed locked by a stopped process until the deadline`. Jeżeli muteks trzyma inny klient, serwer tworzy kolejkę od nowa i ponowiona próba trafia już do niej.
+
+Podczas `--select` zajęty muteks kolejki odpowiedzi znaczy dla klienta to samo co pusta kolejka, więc o końcu odbioru decyduje zwykły limit ciszy. Wydania do 0.1.17 włącznie czekają na oba muteksy bez limitu: `xqry` zawiesza się do czasu wznowienia lub zabicia serwera. Zmianę limitu 200 ms opisuje [Limit czasu muteksu kolejek IPC](../budowanie-produkcyjne-i-warianty-badawcze.md#limit-czasu-muteksu-kolejek-ipc).
 
 Dopasowanie odpowiedzi obejmuje PID klienta, znacznik startu jego procesu i numer żądania. Znacznik klient przesyła w `db.start`; serwer odczytuje go sam tylko dla starszych klientów, które nie podają niezerowej wartości. Ograniczenie widoczności wpisu procesu klienta, np. przez `hidepid`, nie zmienia więc adresata odpowiedzi nowego klienta. Równoczesne żądania z kilku wątków jednego procesu zachowują własne odpowiedzi: odbiór jednego nie zwalnia odpowiedzi na inne, nadal oczekujące żądanie. Pokrycie stanowią `ut_ipcResponses` i `ut_ipcServer`.
 
@@ -181,7 +185,7 @@ Przy kilku instancjach wybierz `--server`. Raport ma format tekstowy. Połączen
 | `-n` / `--null` | W formacie raw pomija wypisywanie rekordów, w których wszystkie wartości są `NULL`; te rekordy nadal zużywają budżet `--elimitqry`. |
 | `-c` / `--needctrlc` | Wymaga Ctrl+C zamiast zakończenia dowolnym klawiszem. |
 
-Każda subskrypcja otrzymuje własną kolejkę odpowiedzi, nową albo opróżnioną z puli serwera. Po zatrzymaniu lub wymianie planu serwer próbuje wysłać znacznik końca, po czym usuwa nazwę kolejki także wtedy, gdy wysyłanie zawiedzie. Pełna kolejka może nie przyjąć znacznika; porzucona blokada kolejki po śmierci klienta również nie zatrzymuje sprzątania. Odebrany znacznik kończy odbiór; brak znacznika, także po nagłej awarii, jest wykrywany przez timeout `timing.query_no_data_timeout_ms`. Zachowanie końcowego wysyłania i sprzątania sprawdza `ut_ipcServer`.
+Każda subskrypcja otrzymuje własną kolejkę odpowiedzi, nową albo opróżnioną z puli serwera. Po zatrzymaniu lub wymianie planu serwer próbuje wysłać znacznik końca, po czym usuwa nazwę kolejki także wtedy, gdy wysyłanie zawiedzie. Pełna kolejka może nie przyjąć znacznika; blokada kolejki porzucona po śmierci klienta lub trzymana przez zatrzymanego klienta również nie zatrzymuje sprzątania. Odebrany znacznik kończy odbiór; brak znacznika, także po nagłej awarii, jest wykrywany przez timeout `timing.query_no_data_timeout_ms`. Zachowanie końcowego wysyłania i sprzątania sprawdza `ut_ipcServer`.
 
 Przyczyny przepełnienia i porzucenia kolejki, limity pamięci, błędy zmiany nazwy oraz reakcje i działania naprawcze opisują [Błędy wykonania](../../realizacja-zapytan/bledy-wykonania.md).
 
@@ -197,7 +201,7 @@ Odmowę na granicy epok i poprawne działanie ponowionej subskrypcji sprawdza te
 
 ### Błąd odbioru lub renderowania
 
-Wyjątek w pętli odbioru i renderowania danych w formatach prezentacyjnych kończy subskrypcję błędem klienta, także wtedy, gdy część rekordów została już wypisana. Klient zatrzymuje odbiór, czeka na zakończenie wątku odbierającego i zwraca wynik `renderFailed`. Na standardowym wyjściu błędów pojawia się komunikat `select loop failed in the client; reason in the client log`, a dziennik klienta zawiera nazwę strumienia i przyczynę wyjątku. Kod zakończenia odpowiada `EINTR` (`interrupted`). Otrzymane przed błędem rekordy są wynikiem częściowym i nie oznaczają udanego zakończenia subskrypcji.
+Wyjątek w pętli odbioru i renderowania danych w formatach prezentacyjnych kończy subskrypcję błędem klienta, także wtedy, gdy część rekordów została już wypisana. Klient zatrzymuje odbiór, czeka na zakończenie wątku odbierającego i zwraca wynik `renderFailed`. Na standardowym wyjściu błędów pojawia się komunikat `select loop failed in the client; reason in the client log`, a dziennik klienta zawiera nazwę strumienia i przyczynę wyjątku. Kod zakończenia odpowiada `EINTR` (`interrupted`). Otrzymane przed błędem rekordy są wynikiem częściowym i nie oznaczają udanego zakończenia subskrypcji. W wydaniach do 0.1.17 włącznie wyjątek w wątku odbierającym, który wystąpił po części rekordów, kończył `xqry` kodem `0`.
 
 Diagnostykę i kod zakończenia tej ścieżki sprawdza test integracyjny `it_select_loop_failure-run`.
 
@@ -348,7 +352,7 @@ Skrypt powinien rozróżniać przyczyny po kodzie, a szczegóły czytać ze `std
 | `ENOMSG` | `42` | `no data in stream`: subskrypcja skończyła się bez ani jednego rekordu. |
 | `ENOSR` | `63` | `server did not create the client response queue`: serwer odmówił subskrypcji lub nie utworzył kolejki. |
 | `EPROTO` | `71` | Odmowa `--reset` (`plan reload refused at ...`), [brak potwierdzenia](#brak-potwierdzenia-przyjęcia-planu) przyjęcia planu (`plan reload not confirmed at ...`) albo brak poprawnej odpowiedzi na `--hello`. |
-| `ECONNABORTED` | `103` | `server dropped this client: it did not keep up with the stream`: serwer działa, ale odciął zbyt wolnego odbiorcę. |
+| `ECONNABORTED` | `103` | `server dropped this client: it did not keep up with the stream`: serwer działa, ale odciął odbiorcę zbyt wolnego lub zatrzymanego. |
 | `ETIMEDOUT` | `110` | Serwer nie odpowiedział w terminie, także na `--kill`, albo działa, lecz strumień zamilkł. Przyczynę podaje komunikat. |
 | `ECANCELED` | `125` | `server is shutting down`: polecenie trafiło w zamykanie instancji. |
 
