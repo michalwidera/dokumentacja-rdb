@@ -57,4 +57,4 @@ SELECT src_1 STREAM second FROM raw
 
 > **⚠️ Ostrzeżenie**
 >
-> Po dopisaniu do tego planu `SELECT * STREAM alarm FROM aux` zapytanie `second` odczytuje pierwszą kolumnę `raw` zamiast drugiej. Strumień `alarm` rozwija się przed `raw` i zajmuje numer 0, więc nazwa `src_1` przechodzi na pierwszą kolumnę. Kompilator nie zgłasza błędu ani ostrzeżenia: odrzuca plan dopiero wtedy, gdy podanej nazwy nie ma w schemacie. Tak samo może zadziałać zmiana nazwy strumienia. Do pól powstałych z `*` odwołuj się przez indeks: `raw[1]` zawsze oznacza drugą kolumnę.
+> Po dopisaniu do tego planu `SELECT * STREAM alarm FROM aux` zapytanie `second` odczytuje pierwszą kolumnę `raw` zamiast drugiej. Strumień `alarm` rozwija się przed `raw` i zajmuje numer 0, więc nazwa `src_1` przechodzi na pierwszą kolumnę. Dotyczy to także warunków reguł: `RULE` z zapisem `ON raw WHEN raw.src_1 > 35` sprawdza wtedy pierwszą kolumnę zamiast drugiej. Kompilator nie zgłasza błędu ani ostrzeżenia: odrzuca plan dopiero wtedy, gdy podanej nazwy nie ma w schemacie. Tak samo może zadziałać zmiana nazwy strumienia. Do pól powstałych z `*` odwołuj się przez indeks: `raw[1]` zawsze oznacza drugą kolumnę.
