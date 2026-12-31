@@ -1,6 +1,6 @@
 # API Python i Jupyter
 
-Ten rozdział opisuje API silnika osadzonego w pakiecie `retractordb` 0.1.17, wraz z kontraktem katalogu magazynu. [Instalację wheel i Jupyter](../instalacja-systemu/python-jupyter.md), [budowanie biblioteki](../instalacja-systemu/python-build.md) oraz [odbiór notebooków](notebook-acceptance.md) opisują osobne strony. [Historia C2/C3](embedded-integration-history.md) nie zastępuje tego kontraktu.
+Ten rozdział opisuje API silnika osadzonego w pakiecie `retractordb` 0.1.18, wraz z kontraktem katalogu magazynu. [Instalację wheel i Jupyter](../instalacja-systemu/python-jupyter.md), [budowanie biblioteki](../instalacja-systemu/python-build.md) oraz [odbiór notebooków](notebook-acceptance.md) opisują osobne strony. [Historia C2/C3](embedded-integration-history.md) nie zastępuje tego kontraktu.
 
 ## Role i zakres
 
@@ -70,7 +70,7 @@ Osiem rekordów daje osiem slotów i czas logiczny 4 przy interwale 1/2. `Record
 | `record(stream, index)` | Kopia jednego rekordu; ujemny indeks liczy od końca |
 | `rows(stream, first=None, count=None)` | Iterator kopii rekordów; domyślnie od najstarszego zachowanego |
 | `close()`, `with Engine() as engine` | Zamyka plan i zwalnia jego zasoby; zwykłe zamknięcie jest idempotentne |
-| `compile(inputs=)`, `push()`, `close_input()`, `run(feed=)`, `pending_inputs`, `input_dtype()` | W wydaniach po 0.1.17: [rekordy z Pythona](#rekordy-z-pythona) |
+| `compile(inputs=)`, `push()`, `close_input()`, `run(feed=)`, `pending_inputs`, `input_dtype()` | Od wydania 0.1.18: [rekordy z Pythona](#rekordy-z-pythona) |
 
 Domyślne `until_eof=True` wymusza `ONESHOT` wyłącznie na deklarowanych źródłach bez `LOOP` i zatrzymuje plan po slocie, w którym pierwsze z nich się wyczerpało (`end_of_input` staje się `True`, a kolejne `step()` zwraca `None`). Deklaracja z [`LOOP`](../konstrukcja-jezyka-zapytan/polecenie-declare-opcje-odczytu.md#loop) zawija się także przy `until_eof=True` i nigdy nie kończy planu; jeśli wszystkie deklarowane źródła planu mają `LOOP`, `until_eof=True` nie ma czego wyczerpać i plan wymaga budżetu, np. `run(slots=8)`, przerwania albo osiągnięcia horyzontu czasu. Przy `until_eof=False` źródła bez `ONESHOT` zawijają się po EOF, a jawne `ONESHOT` nadal działa (po końcu pliku daje rekordy `None`/`NULL`), lecz w obu przypadkach koniec pliku nie ustawia `end_of_input` i nie kończy `run()`. (Źródła `DEVICE` są w `Engine.compile()` odrzucane jako `CompileError`, chyba że strumień dostaje [rekordy z Pythona](#rekordy-z-pythona).) Nie utożsamiaj slotu z liczbą rekordów każdego strumienia: plan może mieć różne interwały i opóźnione początki.
 
@@ -82,7 +82,7 @@ Wyjątek z własnego handlera `logging` jest zgłaszany przez `sys.unraisablehoo
 
 ## Rekordy z Pythona
 
-W wydaniach po 0.1.17 plan może dostać rekordy wejściowe z Pythona zamiast z pliku lub urządzenia. `compile(rql, inputs=[...])` wskazuje deklarowane strumienie, które zasila Python. Tekst planu pozostaje taki, jaki uruchamia serwis. Źródła podanego w planie dla takiego strumienia silnik nie otwiera ani nie sprawdza, więc w notebooku można policzyć także plan ze źródłem `DEVICE`.
+Od wydania 0.1.18 plan może dostać rekordy wejściowe z Pythona zamiast z pliku lub urządzenia. `compile(rql, inputs=[...])` wskazuje deklarowane strumienie, które zasila Python. Tekst planu pozostaje taki, jaki uruchamia serwis. Źródła podanego w planie dla takiego strumienia silnik nie otwiera ani nie sprawdza, więc w notebooku można policzyć także plan ze źródłem `DEVICE`.
 
 ```python
 import numpy as np
@@ -122,7 +122,7 @@ Slot, dla którego brakuje rekordu, nie wykonuje się: `step()` zgłasza `InputP
 
 Blok to tablica 1D dla strumienia z jednym polem skalarnym, tablica `(rekordy, wartości)` dla pól liczbowych albo tablica strukturalna lub słownik kolumn z dokładnie tymi polami, które ma strumień. Pole całkowite przyjmuje tylko liczby całkowite ze swojego zakresu, a `STRING[N]` tekst do N bajtów. Niepasujący blok daje `ConfigError` i nie zmienia kolejki. NULL podaje się jawnie: maską `numpy.ma` albo, w `push()`, argumentem `nulls`. Zamaskowany element tablicy czyni całe pole NULL. NaN pozostaje wartością NaN, chyba że `push()` dostanie `nan_as_null=True`.
 
-Koła z wydań po 0.1.17 mają tę funkcję zawsze, a lokalny moduł tylko po budowie z `-DRDB_HOST_INPUT=ON` ([budowanie biblioteki](../instalacja-systemu/python-build.md#moduł-z-drzewa-budowy)). Wariant modułu podaje `retractordb._core.HOST_INPUT`; bez tej opcji `compile(inputs=...)` zgłasza `ConfigError` z jej nazwą. Kolejne kroki pokazuje notebook [`j6_push.ipynb`](https://github.com/michalwidera/retractordb/blob/master/api/python/notebooks/j6_push.ipynb).
+Koła od wydania 0.1.18 mają tę funkcję zawsze, a lokalny moduł tylko po budowie z `-DRDB_HOST_INPUT=ON` ([budowanie biblioteki](../instalacja-systemu/python-build.md#moduł-z-drzewa-budowy)). Wariant modułu podaje `retractordb._core.HOST_INPUT`; bez tej opcji `compile(inputs=...)` zgłasza `ConfigError` z jej nazwą. Kolejne kroki pokazuje notebook [`j6_push.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.18/api/python/notebooks/j6_push.ipynb).
 
 ## Katalog magazynu i dostęp offline
 
@@ -185,7 +185,7 @@ RetractorDBError
 
 `IOError.errno` zachowuje kod systemowy albo używa EIO bez kodu; `filename` jest ustawiane, gdy wywołanie przyjmowało ścieżkę jako argument. W innych przypadkach ścieżka może być w komunikacie. Błędy nazwy pola/strumienia, indeksu, konwersji tablic i sygnatury mogą dawać standardowe `KeyError`, `IndexError`, `ValueError` lub `TypeError`; nie każdy wyjątek dziedziczy po `RetractorDBError`.
 
-`InputPending` i `InputFull` (w wydaniach po 0.1.17) nie oznaczają awarii. Pierwszy mówi, że slot czeka na [rekord z Pythona](#rekordy-z-pythona), drugi, że blok nie mieści się w kolejce. Plan, kolejka i `failed` pozostają bez zmian.
+`InputPending` i `InputFull` (od wydania 0.1.18) nie oznaczają awarii. Pierwszy mówi, że slot czeka na [rekord z Pythona](#rekordy-z-pythona), drugi, że blok nie mieści się w kolejce. Plan, kolejka i `failed` pozostają bez zmian.
 
 Rdzeń zwraca obsługiwalne błędy jako `rdb::Result<T>`; binding przekłada kategorię `Error` na powyższe klasy wyjątków Pythona. Błąd I/O przy odczycie deskryptora daje `IOError` z pierwotnym `errno`, a nie `CorruptDescriptor`; ta druga klasa dotyczy błędnej treści. Nieoczekiwany wyjątek C++ z wywołania rdzenia, np. `bad_alloc` lub `length_error`, daje `InternalError` i skaża moduł. Wyjątkiem jest brak pamięci w `push()`: daje `MemoryError`, a moduł pozostaje używalny. Nie przechwytuj `InternalError` z zamiarem dalszego liczenia w tym samym kernelu.
 
@@ -216,7 +216,7 @@ CPU/DLPack nie przypina buforów silnika i nie zapewnia przypiętej pamięci hos
 
 ### Okna składane na urządzeniu
 
-W wydaniach po 0.1.17 `retractordb.torch.DeviceWindowLoader` przenosi rekordy strumienia na urządzenie raz i dopiero tam składa z nich batche okien. `StreamDataset` w każdej epoce tworzy wszystkie okna w pamięci hosta, więc transfer i pamięć rosną z liczbą i długością okien. Tutaj rosną tylko z liczbą rekordów. Okna są takie same jak w `Engine.window()` dla tych samych rekordów, a przy `shuffle=False` mają też tę samą kolejność.
+Od wydania 0.1.18 `retractordb.torch.DeviceWindowLoader` przenosi rekordy strumienia na urządzenie raz i dopiero tam składa z nich batche okien. `StreamDataset` w każdej epoce tworzy wszystkie okna w pamięci hosta, więc transfer i pamięć rosną z liczbą i długością okien. Tutaj rosną tylko z liczbą rekordów. Okna są takie same jak w `Engine.window()` dla tych samych rekordów, a przy `shuffle=False` mają też tę samą kolejność.
 
 ```python
 import numpy as np

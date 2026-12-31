@@ -58,6 +58,6 @@ Etap 1a objął tylko magazyn, ponieważ parser, wykonanie i procesowy stan wyma
 | J3 | KeyboardInterrupt w `run` i most do `logging` |
 | J4 | Pakowanie scikit-build-core/cibuildwheel i Linux manylinux; publikacja PyPI pozostaje osobna |
 | J5 | Notebook Colab i smoke zainstalowanego wheel; odbiór runtime zapisuje się osobno |
-| J6 | Push ingest z Pythona: [`push()` i `run(feed=)`](python-jupyter-api.md#rekordy-z-pythona) w wydaniach po 0.1.17 ([#718](https://github.com/michalwidera/retractordb/issues/718)) |
+| J6 | Push ingest z Pythona: [`push()` i `run(feed=)`](python-jupyter-api.md#rekordy-z-pythona) od wydania 0.1.18 ([#718](https://github.com/michalwidera/retractordb/issues/718)) |
 
 Decyzje: nie dodawać twardej zależności torch, aby nie zastępować cudzej instalacji CUDA; w Colab instalować wheel zamiast kompilować sdist; eksportować kopię wyników zamiast przypinać pamięć silnika. Referencyjne około 20 s dla instalacji było celem roadmapy, nie kryterium zamknięcia zadania. Mobilne XCFramework/AAR, embedding real-time, DeviceWindowLoader i odbiór sprzętowy MPS pozostają odrębnymi zadaniami.
