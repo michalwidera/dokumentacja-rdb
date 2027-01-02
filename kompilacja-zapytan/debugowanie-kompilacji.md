@@ -163,7 +163,7 @@ Kontrole stanu źródeł i magazynów działają przed uruchomieniem przetwarzan
 | `not a regular file`, `not a character device or FIFO` | Czy `BINFILE`/`TEXTFILE` lub `DEVICE` odpowiadają rzeczywistemu rodzajowi źródła. |
 | `directory ... from the STORAGE directive does not exist`, `is not a directory` | Wartość `STORAGE` lub katalog z konfiguracji. Silnik nie tworzy tego katalogu. |
 | `descriptor schema mismatch`, `was written for TYPE`, `was written for source` | Zgodność zachowanego `.desc` z aktualnym schematem, rodzajem i ścieżką źródła. Ustal, czy zamiarem jest kontynuacja danych, czy nowy strumień. |
-| `rotation counter file ... is unreadable`, `cannot be read` | Treść licznika i możliwość odczytu. Poprawna wartość mieści się w `0..INT_MAX-1`; usunięcie pliku zaczyna numerację od zera i może nadpisać archiwa `.old<N>`. |
+| `rotation counter file ... is unreadable`, `cannot be read` | Treść licznika i możliwość odczytu. Poprawna wartość mieści się w `0..INT_MAX-1`; po usunięciu pliku numeracja rusza od pierwszego wolnego numeru, a archiwa `.old<N>` zostają. Wydania do 0.1.18 włącznie zaczynają wtedy od zera i mogą nadpisać archiwa. |
 | `dataModel: stream '...': ... open-files limit RLIMIT_NOFILE is ...` | Limit otwartych plików procesu. Komunikat podaje limit miękki, twardy i liczbę strumieni. Sprawdź `ulimit -n` lub limity jednostki usługi. |
 
 Nie usuwaj deskryptorów ani licznika rotacji bez ustalenia skutku dla zachowanych danych. Pełny katalog przyczyn i skutków odmowy startu zawiera rozdział [Błędy wykonania](../realizacja-zapytan/bledy-wykonania.md).

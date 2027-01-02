@@ -55,7 +55,7 @@ SELECT src[_] STREAM total FROM SUMC(src@(1,5))
 
 Jeżeli jedno wyrażenie zawiera kilka indeksów `[_]`, kompilator tworzy tyle kopii, ile wynosi najmniejsza z ustalonych szerokości ich wkładów. W typowym splocie okno i strumień współczynników mają tę samą szerokość.
 
-Kompilator odrzuca odwołanie, gdy wskazany strumień nie występuje w `FROM` albo jego pola nie tworzą tam spójnego bloku. Przykładem drugiego przypadku jest `src[_]` pod oknem zbudowanym nad konkatenacją `(src+other)@(1,5)`: pola obu źródeł są powtarzane wspólnie i nie da się przypisać `src` jednej szerokości bez zgadywania. Należy wtedy nadać podwyrażeniu własną nazwę i użyć `[_]` na tym nazwanym wyniku.
+Kompilator odrzuca odwołanie, gdy wskazany strumień nie występuje w `FROM` albo jego pola nie tworzą tam spójnego bloku. Przykładem drugiego przypadku jest `src[_]` pod oknem zbudowanym nad konkatenacją `(src+other)@(1,5)`: pola obu źródeł są powtarzane wspólnie i nie da się przypisać `src` jednej szerokości bez zgadywania. Ta sama odmowa dotyczy `src[0]`, `src.v` i `src.*` oraz sumy pod reduktorem, np. `SUMC(src+other)`. Należy wtedy nadać podwyrażeniu własną nazwę i użyć `[_]` na tym nazwanym wyniku.
 
 ## Symbol `_` a przeplot
 

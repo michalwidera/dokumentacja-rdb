@@ -196,6 +196,17 @@ Brak strumienia w `FROM`, brak pola w schemacie i indeks poza zakresem to trzy r
 | `out of range` | `SELECT a[3] STREAM result FROM vec` | `SELECT a[2] STREAM result FROM vec` |
 | `which is not in its FROM clause` | `SELECT aux[0] STREAM result FROM src` | `SELECT aux[0] STREAM result FROM aux` |
 | `contributes no contiguous block of fields` | `SELECT aux[_] STREAM result FROM src` | `SELECT aux[_] STREAM result FROM aux` |
+| `contributes no contiguous block of fields` | `SELECT src[0] STREAM result FROM SUMC(src+aux)` | `SELECT result[0] STREAM result FROM SUMC(src+aux)` |
+| `out of range` | `SELECT src.w STREAM result FROM SUMC(src)` | `SELECT src.v STREAM result FROM SUMC(src)` |
+| `which is not in its FROM clause` | `SELECT aux.* STREAM result FROM src` | `SELECT aux.* STREAM result FROM src+aux` |
+| `but there is no stream` | `SELECT missing.* STREAM result FROM src` | `SELECT src.* STREAM result FROM src` |
+| `but there is no stream` | `SELECT missing.v STREAM result FROM src` | `SELECT src.v STREAM result FROM src` |
+| `exists in both` | `SELECT z STREAM result FROM aux+(aux>1)` | `SELECT aux[0] STREAM result FROM aux+(aux>1)` |
+| `is defined more than once in this plan` | `SELECT * STREAM out FROM aux` | `SELECT * STREAM result FROM aux` |
+
+Komunikat `is also the name of an intermediate stream of this plan` oznacza, że nazwa po `STREAM` pokrywa się z nazwą, którą kompilator nadał podwyrażeniu z `FROM`. Zmień nazwę strumienia.
+
+Wydania do 0.1.18 włącznie przyjmują literówkę w nazwie strumienia przed kropką, np. `missing.v`, a silnik kończy się wtedy kodem 1, także działający serwer po takim zapytaniu ad hoc. Zapis przez indeks, `missing[0]`, jest w nich odrzucany.
 
 Lista pól nie jest sposobem pobierania dowolnego innego strumienia z planu. Odczytuje rekord wejściowy wynikający z `FROM`. Jeżeli chcesz użyć pól z dwóch źródeł jednocześnie, skonstruuj odpowiednie wyrażenie w `FROM`, np. sumę strumieni, i odwołuj się do jego pól.
 
@@ -243,7 +254,7 @@ W poprawionej parze producent `second` nadal występuje po konsumencie, ale zale
 
 ### Schematy przeplotu i interwał różnicy
 
-`Hash operation needs same schemas on arguments stream` lub `HASH operation constraint failed` dotyczą niezgodnej liczby płaskich elementów argumentów `#`. Liczba pól musi być zgodna; typy i szerokości na odpowiadających sobie pozycjach są uzgadniane przez kompilator. W przykładzie dwupolowy `src` nie może być bezpośrednio przepleciony z jednopolowym `aux`. Najpierw wybierz potrzebną pozycję:
+`interleaves (#) 'src' with 2 field(s) and 'aux' with 1; both sides of # must have the same number of fields` oznacza niezgodną liczbę płaskich elementów argumentów `#`. Każdy element tablicy liczy się osobno, a typy i szerokości na odpowiadających sobie pozycjach uzgadnia kompilator. W przykładzie dwupolowy `src` nie może być bezpośrednio przepleciony z jednopolowym `aux`. Najpierw wybierz potrzebną pozycję:
 
 **Błędnie:**
 
@@ -257,6 +268,8 @@ SELECT * STREAM result FROM src#aux
 SELECT src[0] STREAM scalar FROM src
 SELECT * STREAM result FROM scalar#aux
 ```
+
+Wydania do 0.1.18 włącznie dają w tym miejscu komunikat `Hash operation needs same schemas on arguments stream`. Przy jawnej liście pól, np. `SELECT src[0] STREAM result FROM src#aux`, silnik kończy się w nich kodem 1, także w trybie `-c`, a takie zapytanie ad hoc kończy działający serwer.
 
 `SUBTRACT interval constraint failed` oznacza próbę użycia operatora różnicy z interwałem docelowym krótszym od interwału źródła. Operator `-` w `FROM` służy wybieraniu rekordów z rzadszym lub równym taktem, nie przyspieszaniu strumienia.
 
@@ -342,13 +355,16 @@ W tym przypadku fragment komunikatu to `'Sqrt' over a RATIONAL value is not impl
 
 ## Okna historyczne w liście SELECT
 
-Agregacja `MIN/MAX/AVG/SUMC(wyrażenie:N)` odczytuje historię jednego strumienia. `FROM` musi więc być pojedynczym odwołaniem do strumienia, a argument musi odczytywać co najmniej jedno jego pole liczbowe. Nie można agregować samych stałych, napisów ani zagnieżdżać jednej agregacji okna w drugiej.
+Agregacja `MIN/MAX/AVG/SUMC(wyrażenie:N)` odczytuje historię jednego strumienia. `FROM` musi więc być pojedynczym odwołaniem do strumienia, a argument musi odczytywać co najmniej jedno jego pole liczbowe. Nie można agregować samych stałych, napisów ani zagnieżdżać jednej agregacji okna w drugiej. Tym strumieniem musi być strumień z `FROM`, także przy oknie o szerokości 1 i przy rodzinie: nad `FROM cell[1]` okno nie może czytać `cell$0`.
 
 | Fragment komunikatu | Błędnie | Poprawnie |
 | --- | --- | --- |
 | `reads no field` | `SELECT AVG(1:3) STREAM result FROM src` | `SELECT AVG(src[0]:3) STREAM result FROM src` |
 | `window aggregates are arithmetic` | `SELECT AVG(label:3) STREAM result FROM words` | `SELECT AVG(to_double(src[0]):3) STREAM result FROM src` |
 | `there is no stream or field` | `SELECT AVG(missing[0]:3) STREAM result FROM src` | `SELECT AVG(src[0]:3) STREAM result FROM src` |
+| `which is not in its FROM clause` | `SELECT AVG(aux[0]:3) STREAM result FROM src` | `SELECT AVG(aux[0]:3) STREAM result FROM aux` |
+
+Wydania do 0.1.18 włącznie przyjmują okno nad strumieniem spoza `FROM`. Silnik kończy się wtedy kodem 1, a zapytanie dołączone ad hoc daje same `NULL`. Część takich zapytań tam działała, np. okno o szerokości 1; po aktualizacji przenieś okno do zapytania, którego `FROM` wskazuje ten strumień.
 
 Początek drugiego komunikatu wskazuje przyczynę: `aggregates a window over STRING field '...' of '...'` oznacza pole tekstowe, a `aggregates a window over a text expression` napis wpisany w argumencie. Poprawka wybiera liczbowe źródło. Jeśli dane liczbowe są dostarczane jako tekst, utwórz najpierw osobny strumień z konwersją i agreguj jego wynik.
 
@@ -369,12 +385,14 @@ SELECT * STREAM joined FROM src+aux
 SELECT AVG(joined[0]:3) STREAM result FROM joined
 ```
 
-Ten sam sposób usuwa odmowę `aggregates a window over an expression mixing streams '...' and '...'; a window reads the history of ONE stream`. Pojawia się ona, gdy `FROM` wskazuje jeden strumień, ale argument okna czyta dwa, np. `AVG(src[0]+aux[0]:3)`. Po złączeniu oba pola należą do jednego rekordu:
+Ten sam sposób pomaga, gdy `FROM` wskazuje jeden strumień, a argument okna czyta dwa, np. `AVG(src[0]+aux[0]:3)` nad `FROM src`. Kompilator odpowiada wtedy, że `aux` `is not in its FROM clause`. Po złączeniu oba pola należą do jednego rekordu:
 
 ```rql
 SELECT * STREAM joined FROM src+aux
 SELECT AVG(joined[0]+joined[2]:3) STREAM result FROM joined
 ```
+
+Wydania do 0.1.18 włącznie podają w tym miejscu `aggregates a window over an expression mixing streams`.
 
 ### Zagnieżdżenie okien
 
@@ -555,6 +573,8 @@ Rodzina `STREAM cell[N]` rozwija się do `N` strumieni. `$` oznacza numer instan
 | `must not carry a FILE directive` | `SELECT vec[$] STREAM cell[3] FROM vec FILE 'wspolny.bin'` | `SELECT vec[$] STREAM cell[3] FROM vec` |
 | `is not a stream generator` | `SELECT * STREAM result FROM src[0]` | `SELECT * STREAM result FROM src` |
 
+Komunikat `is a stream generator family, not a stream` oznacza, że na liście `SELECT` stoi nazwa rodziny, np. `cell.cell_0`. Podaj instancję: `cell$0[0]` albo, przez nazwę pola, `cell$0.cell$0_0`.
+
 `src[0]` w liście pól oznacza pozycję rekordu, ale w `FROM` zapis `cell[0]` wskazuje instancję rodziny. Zwykłego strumienia nie indeksuje się w `FROM`.
 
 **Błędnie:**
@@ -573,7 +593,7 @@ SELECT * STREAM result FROM cell[2]
 
 Komunikat `outside the range 0..2` dotyczy indeksu rodziny. Instancje są numerowane `0`, `1`, `2`. Odrzucane są też ujemne i niemieszczące się w `int` wyniki wyrażeń indeksu, powtórzone rodziny (`is declared more than once`) oraz kolizje wygenerowanych nazw (`collides with a stream that already exists`). Zmień indeks, rozmiar lub nazwę rodziny zgodnie z zamiarem obliczenia.
 
-Reguła `DO SET` na rodzinie daje komunikat `instances would write one variable in the same slot`. Każda instancja próbowałaby zmienić tę samą zmienną. Dołącz regułę do pojedynczego, nazwanego wyniku `SELECT`, który czyta wybraną instancję, albo do osobnego strumienia zbierającego wyniki rodziny.
+Reguła `DO SET` na rodzinie daje komunikat `instances would write one variable in the same slot`. Każda instancja próbowałaby zmienić tę samą zmienną. Dołącz osobną regułę do każdej instancji, np. `ON cell$1`, z osobną zmienną. Możesz też dołączyć regułę do pojedynczego, nazwanego wyniku `SELECT`, który czyta wybraną instancję, albo do osobnego strumienia zbierającego wyniki rodziny.
 
 **Błędnie:**
 
@@ -606,6 +626,8 @@ RULE increase ON chosen WHEN chosen[0] > 0 DO SET ?COUNT = ?COUNT+1
 | `cannot be attached to declaration stream` | `RULE alarm ON src WHEN src[0] > 0 DO DUMP -1 TO 1` | `RULE alarm ON out WHEN out[0] > 0 DO DUMP -1 TO 1` |
 | `reads only the record of the stream it is attached to` | `RULE alarm ON out WHEN src[0] > 0 DO DUMP -1 TO 1` | `RULE alarm ON out WHEN out[0] > 0 DO DUMP -1 TO 1` |
 | `out of range` | `RULE alarm ON out WHEN out[2] > 0 DO DUMP -1 TO 1` | `RULE alarm ON out WHEN out[1] > 0 DO DUMP -1 TO 1` |
+| `expands only in a SELECT list` | `RULE alarm ON out WHEN out[_] > 0 DO DUMP -1 TO 1` | `RULE alarm ON out WHEN out[0] > 0 DO DUMP -1 TO 1` |
+| `has a value only in the SELECT list` | `RULE alarm ON out WHEN out[0] > $ DO DUMP -1 TO 1` | `RULE alarm ON out WHEN out[0] > 1 DO DUMP -1 TO 1` |
 
 ### Powtórzona nazwa i zakres DUMP
 
@@ -773,9 +795,10 @@ Te same kontrole parsera i kompilatora działają w żądaniach `xqry -a` oraz `
 | `Rejected: ...` | Odmowa kontroli źródeł, magazynów, zasobów lub zasad kanału. Nie musi oznaczać błędu gramatyki. |
 | `AdHoc accepts exactly one SELECT, DECLARE or RULE statement` | Wyślij jedną instrukcję; cały plan przekaż przez `--reset`. |
 | `AdHoc accepts only SELECT, DECLARE or RULE; ... is not supported` | Samodzielne `LET`, `VAR` i dyrektywy nie są poleceniami ad hoc. Umieść je w pliku planu. |
-| `stream '...' already exists in this instance` | Żądanie ad hoc próbuje ponownie zadeklarować istniejący strumień przez `DECLARE`. Zmień nazwę albo przeładuj cały plan. |
+| `stream '...' already exists in this instance` | Żądanie ad hoc podaje w `SELECT` lub `DECLARE` nazwę, którą ma już działający strumień, także pośredni. Zmień nazwę albo przeładuj cały plan. |
 | `AdHoc RULE supports DO DUMP and DO SET only` | `DO SYSTEM` nie jest dozwolone w regule ad hoc. |
 | `keeps only ... record(s) in memory, but a dump range ... needs ...` | Nowa reguła wymaga głębszej historii niż pierścień działającego strumienia. Skróć zakres albo przeładuj plan z odpowiednią pojemnością. |
+| `keeps only ... record(s) in memory, but the query needs ...` | Nowe zapytanie wymaga głębszej historii niż pierścień działającego strumienia. Zmniejsz zasięg wstecz albo przeładuj plan z odpowiednią pojemnością. |
 | `Rejected: the time horizon of the plan with this query is ...` | Nowy horyzont jest zbyt blisko bieżącej chwili lub już minął. Dobierz interwał do pozostającego czasu albo rozpocznij nową epokę z pełnym planem. |
 | `engine error: ...` | Zgłoszono naruszenie niezmiennika silnika przez pole `error.response`; zachowaj diagnostykę do zgłoszenia defektu. |
 
@@ -797,12 +820,12 @@ Katalog opiera się na kontrolach w bieżącej implementacji, a nie wyłącznie 
 
 | Źródło | Zakres komunikatów |
 | --- | --- |
-| [RQL.g4](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/src/retractor/lib/RQL.g4) | Budowa poleceń, kolejność klauzul, rozróżnienie wyrażeń skalarnych, logicznych i strumieniowych. |
-| [RQLParser.cpp](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/src/retractor/lib/RQLParser.cpp) | Pozycje błędów, liczby i wymiary, opcje źródeł, `LET`/`VAR`, dołączanie reguł, dyrektywy i postać retencji. |
-| [compiler.cpp](https://github.com/michalwidera/retractordb/blob/7e5659f4c070b39f1c1a711217fb98548ca60cf4/src/retractor/lib/compiler.cpp) | Odwołania, zależności, operatory, generatory, okna, funkcje, przypisania i zasoby historii. |
-| [expressionShape.cpp](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/src/retractor/lib/expressionShape.cpp) | Odmowy niedozwolonych kombinacji operatora lub funkcji z typem argumentu. |
-| [launcher.cpp](https://github.com/michalwidera/retractordb/blob/7e5659f4c070b39f1c1a711217fb98548ca60cf4/src/retractor/launcher.cpp) | Kanały `Parse result:` i `Check result:`, kod odmowy planu oraz zakończenie trybu `-c`. |
-| [executorsmAdHoc.cpp](https://github.com/michalwidera/retractordb/blob/7e5659f4c070b39f1c1a711217fb98548ca60cf4/src/retractor/lib/executorsmAdHoc.cpp), [executorsmPlanReload.cpp](https://github.com/michalwidera/retractordb/blob/7e5659f4c070b39f1c1a711217fb98548ca60cf4/src/retractor/lib/executorsmPlanReload.cpp) | Przedrostki i ograniczenia odmów ad hoc oraz resetu; walidacja przed zmianą działającego planu. |
-| [test_compiler.cpp](https://github.com/michalwidera/retractordb/blob/7e5659f4c070b39f1c1a711217fb98548ca60cf4/test/UnitTest/test_compiler.cpp) | Przypadki odmowy i poprawne warianty kontrolne dla parsera i kompilatora. |
+| [RQL.g4](https://github.com/michalwidera/retractordb/blob/f13b16cf2d3f8b72d5578448a1bd27e5172c5380/src/retractor/lib/RQL.g4) | Budowa poleceń, kolejność klauzul, rozróżnienie wyrażeń skalarnych, logicznych i strumieniowych. |
+| [RQLParser.cpp](https://github.com/michalwidera/retractordb/blob/f13b16cf2d3f8b72d5578448a1bd27e5172c5380/src/retractor/lib/RQLParser.cpp) | Pozycje błędów, liczby i wymiary, opcje źródeł, `LET`/`VAR`, dołączanie reguł, dyrektywy i postać retencji. |
+| [compiler.cpp](https://github.com/michalwidera/retractordb/blob/f13b16cf2d3f8b72d5578448a1bd27e5172c5380/src/retractor/lib/compiler.cpp) | Odwołania, zależności, operatory, generatory, okna, funkcje, przypisania i zasoby historii. |
+| [expressionShape.cpp](https://github.com/michalwidera/retractordb/blob/f13b16cf2d3f8b72d5578448a1bd27e5172c5380/src/retractor/lib/expressionShape.cpp) | Odmowy niedozwolonych kombinacji operatora lub funkcji z typem argumentu. |
+| [launcher.cpp](https://github.com/michalwidera/retractordb/blob/f13b16cf2d3f8b72d5578448a1bd27e5172c5380/src/retractor/launcher.cpp) | Kanały `Parse result:` i `Check result:`, kod odmowy planu oraz zakończenie trybu `-c`. |
+| [executorsmAdHoc.cpp](https://github.com/michalwidera/retractordb/blob/f13b16cf2d3f8b72d5578448a1bd27e5172c5380/src/retractor/lib/executorsmAdHoc.cpp), [executorsmPlanReload.cpp](https://github.com/michalwidera/retractordb/blob/f13b16cf2d3f8b72d5578448a1bd27e5172c5380/src/retractor/lib/executorsmPlanReload.cpp) | Przedrostki i ograniczenia odmów ad hoc oraz resetu; walidacja przed zmianą działającego planu. |
+| [test_compiler.cpp](https://github.com/michalwidera/retractordb/blob/f13b16cf2d3f8b72d5578448a1bd27e5172c5380/test/UnitTest/test_compiler.cpp) | Przypadki odmowy i poprawne warianty kontrolne dla parsera i kompilatora. |
 
 Odnośniki wskazują rewizje kodu, na których sprawdzono katalog. Komunikaty o wewnętrznie uszkodzonych tokenach i naruszonych niezmiennikach nie mają pary „błędne/poprawne RQL”: wymagają zgłoszenia defektu. Gdy zapis jest poprawny, ale plan różni się od oczekiwań, użyj [narzędzi debugowania kompilacji](../kompilacja-zapytan/debugowanie-kompilacji.md), a szczegóły kolejności kontroli sprawdź w [Przebiegach kompilacji](../kompilacja-zapytan/przebiegi-kompilacji.md).

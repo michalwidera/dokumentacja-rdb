@@ -61,6 +61,12 @@ Indeks w zapisie `strumien[k]` musi wskazywać slot, który zapytanie rzeczywiś
 
 Okno i reduktor zmieniają liczbę slotów: `core0@(1,3)` wnosi trzy sloty, choć `core0` ma dwa pola, a `SUMC(acc)` wnosi jeden. Ta sama liczba wyznacza rozwinięcie `core0[_]`, więc zapis ręczny i zapis z `_` mają ten sam zakres.
 
+Granica obowiązuje w każdym zapisie, także przez nazwę pola. Nad `SUMC(core0)` jest jeden slot, więc `core0.a` jest przyjmowane, a `core0.b` odrzucane: `stream 'core0' has 1 element(s) in its FROM clause, so 'core0.b' is out of range`.
+
+Gdy okno lub reduktor obejmuje sumę, np. `SUMC(core0 + core1)` albo `(core0 + core1)@(1,3)`, pola obu źródeł są wymieszane. Kompilator odrzuca wtedy każde odwołanie przez nazwę źródła: `core0[0]`, `core0.a`, `core0.*` i `core0[_]`. Użyj pozycji w rekordzie wejściowym pod nazwą samego zapytania, np. `total[0]` w zapytaniu `STREAM total`, albo okien nad osobnymi strumieniami: `(core0@(1,3)) + (core1@(1,3))`.
+
+W wydaniach do 0.1.18 włącznie takie odwołanie może dać błędne wartości albo zakończyć silnik kodem 1. `core0[0]` nad `SUMC(core0 + core1)` było w nich przyjmowane; zamień je na `total[0]`.
+
 Przykładowe komunikaty:
 
 ```

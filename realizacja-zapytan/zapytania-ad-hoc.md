@@ -22,13 +22,23 @@ Przed dołączeniem nowych strumieni serwer sprawdza katalog `STORAGE`, [rozłą
 
 Kolizja wygenerowanej nazwy substratu z innym programem jest odmową kompilacji (`Fail local chain compiler:Substrate name '...' denotes two different programs`), bez zakończenia serwera. Dotyczy także zwykłych nazw z podkreśleniami, takich jak `A_B + C` oraz `A + B_C`. Po odmowie można przesłać poprawione polecenie; kontrole sprawdzają `it_plan_error_e4-run` i `it_storage_refusal-adhoc`.
 
+Zapytanie może powtórzyć podwyrażenie działającego zapytania, np. `((src>1)>1)+aux`. Czyta wtedy z działającego strumienia pośredniego, a drugi taki strumień nie powstaje. Jeżeli potrzebuje dłuższej historii, niż ten strumień przechowuje, jest odrzucane.
+
+W wydaniach do 0.1.18 włącznie takie zapytanie może dostać odmowę `denotes two different programs`, choć podwyrażenie jest to samo. Zapisz wtedy zapytanie jako kopię istniejącego strumienia, np. `SELECT * STREAM q FROM y`.
+
+Dołączenie zapytania nie powiększa historii działających strumieni. Jeżeli zapytanie potrzebuje więcej rekordów, niż strumień trzyma w pamięci, serwer je odrzuca, np. `Rejected: stream 'm' keeps only 1 record(s) in memory, but the query needs 6`, i liczy dalej. Dotyczy to strumieni ze `STORAGE MEMORY` lub `VOLATILE`, a przy `SUBSTRAT 'memory'` także strumieni pośrednich (`intermediate stream`). Potrzebną historię zapewnij w pliku planu, np. `SELECT * STREAM m FROM src RETENTION 8 STORAGE MEMORY`.
+
+O odmowie decyduje liczba rekordów wyznaczona przez kompilator. Przy strumieniu, który trzyma jeden rekord, odrzucane są więc także `m#src2` i `m&1/10`.
+
+Wydania do 0.1.18 włącznie przyjmują takie zapytanie, a serwer może się wtedy zakończyć kodem 5.
+
 Nowe źródło można zadeklarować bez zatrzymywania pracującego silnika:
 
 ```
 $ xqry -a "DECLARE a BYTE STREAM C, 1 TEXTFILE 'data3.txt'"
 ```
 
-Kod wyjścia `0` bez komunikatu oznacza przyjęcie deklaracji. Deklaracja dołączona po kroku zerowym otrzymuje bazę indeksu logicznego w pierwszym należnym jej slocie. Jeżeli dołączone później zapytanie wymaga okna albo przesunięcia, emisja czeka, aż źródło zgromadzi pełną wymaganą historię. `HOLD` nie jest do tego potrzebny; pozostaje opcjonalną dyrektywą opóźniającą fizyczny odczyt. Ponowne `DECLARE` istniejącej nazwy jest odrzucane, a nie traktowane jako zmiana konfiguracji.
+Kod wyjścia `0` bez komunikatu oznacza przyjęcie deklaracji. Deklaracja dołączona po kroku zerowym otrzymuje bazę indeksu logicznego w pierwszym należnym jej slocie. Jeżeli dołączone później zapytanie wymaga okna albo przesunięcia, emisja czeka, aż źródło zgromadzi pełną wymaganą historię. `HOLD` nie jest do tego potrzebny; pozostaje opcjonalną dyrektywą opóźniającą fizyczny odczyt. `DECLARE` albo `SELECT` z nazwą działającego strumienia jest odrzucane, a nie traktowane jako zmiana konfiguracji. Wydania do 0.1.18 włącznie przyjmują taki `SELECT` z kodem `0`, ale nowy strumień nie powstaje.
 
 Przy kilku działających instancjach samo `DECLARE` nie wskazuje właściciela, ponieważ nie ma klauzuli `FROM`. Trzeba wtedy podać cel jawnie:
 
@@ -51,6 +61,10 @@ Na strumieniu `MEMORY` powyższy przykład wymaga co najmniej 11 slotów; przy p
 
 Przy wielu instancjach klient kieruje `SELECT` według właścicieli strumieni z `FROM`, a `RULE` według strumienia z `ON`. Zapytanie łączące źródła z kilku serwerów jest odrzucane. Nowe nazwy strumieni i pliki magazynu są zgłaszane w magistrali przed modyfikacją aktywnego planu, więc ad hoc nie może nadpisać zasobu innej instancji.
 
+Instancję działającej rodziny z [generatora](../konstrukcja-jezyka-zapytan/polecenie-select/#generatory-strumieni) wskazuje się tak jak w pliku planu, przez `FROM ch[1]`, albo nazwą `ch$1`. Zapytanie z `ch[1]` trafia do serwera, który ma `ch$0`. Indeks spoza rodziny odrzuca serwer, np. `Stream 'a' references 'ch[7]' outside the range 0..1`. Polecenie z nazwą `ch$1` ujmij w apostrofy, bo w cudzysłowie powłoka wstawi w miejsce `$1` własny parametr.
+
+W wydaniach do 0.1.18 włącznie zapytanie ad hoc z `FROM ch[1]` jest odrzucane; użyj w nich `FROM ch$1`.
+
 Ad hoc powiększa istniejący plan. Do jego pełnego, atomowego zastąpienia - także w instancji bezczynnej - służy `xqry --reset plik.rql`.
 
 ### Zmienne planu i DO SET
@@ -70,11 +84,17 @@ Typ prawej strony musi być typem zmiennej. Odmowa nie zmienia wartości ani reg
 
 Plan zbudowany od początku pracy systemu numeruje rekordy od początku logicznego wyliczonego przez kompilator. Zapytanie dołożone po kroku zerowym nie ma takiej przeszłości - jego baza odpowiada **pierwszemu należnemu slotowi, w którym runtime je obsłużył**, a nie slotowi zerowemu planu. Import jest atomowy: skompilowane drzewo i jego instancje strumieni są publikowane pod wspólnym zamkiem, a pętla wykonania przebudowuje siatkę czasu bez cofania się, nawet jeśli nowe zapytanie wnosi nowe tempo.
 
+Przeplot `#` czeka na obie składowe. Zaczyna się od pierwszego rekordu, od którego każdy następny już istnieje w swojej składowej albo dopiero powstanie, więc żaden rekord nie wypada ze środka wyniku. Składowa, która rusza później, np. `src>1` w `(src>1)#src2`, może przesunąć początek wyniku. Jeżeli zdąży z pierwszym potrzebnym rekordem, niczego nie opóźnia.
+
+W wydaniach do 0.1.18 włącznie takie zapytanie, zależnie od chwili dołączenia, może zakończyć serwer kodem 1 albo zapisać w wyniku rekordy `NULL` bez komunikatu. Umieść je w nich w pliku planu i przeładuj plan przez `xqry --reset`.
+
 Nowy interwał może skrócić [horyzont osi czasu](algorytm-przegladu-drzewa-zapytan.md#horyzont-osi-czasu). Przed importem silnik sprawdza wspólną podstawę czasu oraz porównuje nowy horyzont z bieżącą chwilą, z zapasem jednego slotu dotychczasowego najszybszego strumienia. Gdy tak wyznaczona chwila wypada za nowym horyzontem, żądanie zostaje odrzucone i bieżący plan pracuje dalej. Przed zbudowaniem osi sprawdzana jest tylko reprezentowalność podstawy.
 
 Model może przyjmować komendy jeszcze przed krokiem zerowym, np. przy bramce `--xqrywait` (`-x`). Źródło plikowe dołączone w tym oknie należy do początkowego planu epoki: krok zerowy nadaje mu bazę wyliczoną przez kompilator i przygotowuje pierwszy rekord, tak samo jak źródłom z pliku planu. Źródła `DEVICE` nie mają odczytu w kroku zerowym; ich pierwszy rekord jest czytany w należnym slocie. W trakcie samego kroku zerowego wspólny zamek blokuje import do zakończenia inicjalizacji. Przypadek dołączenia źródła przed tym krokiem sprawdza `it_hash_string-adhoc-zero-step`.
 
 > **_NOTE:_** Zachowanie to ma pokrycie w teście `issue227_join_alignment` (przypadek `adhoc-origin`).
+
+Podwyrażenie w zapytaniu ad hoc nie korzysta z historii działającego strumienia użytkownika, nawet jeżeli liczy to samo. Obok działającego `SELECT * STREAM m FROM src>1` zapytanie `FROM (src>1)>5` daje więc pierwsze wyniki później niż `FROM m>5`.
 
 ### Ponowne dołączenie strumienia
 

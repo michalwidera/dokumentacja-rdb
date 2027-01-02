@@ -42,5 +42,6 @@ Ta sama kontrola działa przy starcie, dostarczeniu planu do usługi, `xqry --re
 - **Nazwy różniące się tylko wielkością liter**, np. strumienie `raw` i `Raw`. Na części systemów plików, domyślnie na macOS, to jeden plik, a poprawność planu nie może zależeć od komputera.
 - **Różne zapisy jednej ścieżki**, np. `result` i `sub/../result`, oraz źródło podane przez dowiązanie symboliczne.
 - **Wyniki w pamięci** (`VOLATILE`, `STORAGE MEMORY`) podlegają tej samej regule co wyniki na dysku.
+- **Archiwa rotacji.** Przy `ROTATION` ani plik wyniku, ani plik licznika nie może mieć nazwy archiwum któregokolwiek wyniku, np. `out.old2`, niezależnie od numeru. Źródło może wskazywać archiwum wcześniejszej sesji, ale nie takie, które dopiero powstanie, czyli z numerem tej sesji albo wyższym: `source 'temp/out.old0' is named like a rotation archive of stream 'out' that is still to be written`. Zmień wtedy nazwę źródła albo, jeżeli to archiwum wcześniejszej sesji, podnieś numer w pliku licznika. Wydania do 0.1.18 włącznie nie sprawdzają tych nazw i przy zamknięciu sesji nadpisują taki plik, także źródło.
 
 Kontrola nie ogranicza samego odczytu. Dwie deklaracje mogą czytać jedno źródło, a zapytanie ad hoc może zadeklarować jako źródło plik, który działający plan właśnie zapisuje.

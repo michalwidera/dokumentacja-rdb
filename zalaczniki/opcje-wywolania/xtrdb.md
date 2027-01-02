@@ -91,9 +91,11 @@ write: 'abc' is not a valid record number
 
 Odmowa `open` zamyka też otwarty wcześniej magazyn, więc kolejne polecenia odpowiadają `unconnected`.
 
-> **⚠️ Ostrzeżenie** Po odmowie skrypt działa dalej. `append` lub `write` po odrzuconym `set` zapisze poprzednią zawartość bufora, dlatego w skrypcie, który zmienia dane, sprawdź treść wyjścia.
+> **⚠️ Ostrzeżenie** Po odmowie skrypt działa dalej. `append` lub `write` po odrzuconym `set` lub `input` zapisze poprzednią zawartość bufora, dlatego w skrypcie, który zmienia dane, sprawdź treść wyjścia.
 
 Wydania do 0.1.16 włącznie nie sprawdzają argumentów. Słowo podane zamiast liczby kończy w nich sesję bez komunikatu i z kodem `0`, a `write abc` nadpisuje przedtem rekord 0. Zbyt duża liczba dla pola `BYTE` jest obcinana (`300` daje `44`), brakujący argument jest brany z następnej linii, a `dropfile` bez `}` usuwa także pliki nazwane w kolejnych poleceniach.
+
+Wydania do 0.1.18 włącznie przyjmują w `input` to samo pole dwa razy. Pominięte pole zachowuje wtedy wartość z poprzedniego rekordu, a `append` ją zapisuje. W tych wydaniach sprawdź bufor poleceniem `printt` przed `append`.
 
 ---
 
@@ -110,7 +112,7 @@ Wydania do 0.1.16 włącznie nie sprawdzają argumentów. Słowo podane zamiast 
 
 | Polecenie           | Opis                                                                                        |
 | ------------------- | ------------------------------------------------------------------------------------------- |
-| `storage [ścieżka]` | Ustaw katalog roboczy. Kolejne polecenie `open` szuka pliku w tej ścieżce.                  |
+| `storage [ścieżka]` | Ustaw katalog roboczy. Kolejne polecenia `open` i `dropfile` szukają plików w tej ścieżce.     |
 | `policy [nazwa]`    | Ustaw politykę przechowywania (`DEFAULT`, `DIRECT`, `POSIX`, `MEMORY`, …). Musi poprzedzać `open`. |
 
 Konfiguracja TOML jest wczytywana ze standardowych lokalizacji: `/etc/retractor/retractor.toml` (na macOS także z [dwóch dalszych warstw systemowych](xretractor.md#plik-konfiguracyjny-toml)), następnie `$XDG_CONFIG_HOME/retractor/retractor.toml` lub `~/.config/retractor/retractor.toml`. `xtrdb` nie ma opcji `--config`; przy niestandardowym katalogu blokad lub ustawieniu `storage.ref_dirs` należy umieścić te klucze w jednej z tych warstw.
@@ -202,7 +204,7 @@ Wydania do 0.1.16 włącznie nie porównują tych liczb: bez ostrzeżenia pokazu
 | `set pole wartość` | Ustaw pole o podanej nazwie w buforze payload. Pole tablicowe wymaga wartości wszystkich elementów, np. `set v 8 9 10`. |
 | `setpos N wartość` | Ustaw element o pozycji N w buforze payload.                                       |
 | `getpos N`         | Wypisz wartość elementu o pozycji N z bieżącego payload, zawsze dziesiętnie.       |
-| `input`            | Ustaw wszystkie pola naraz: `input pole wartość pole wartość ...`. Kolejne pary mogą stać w następnych liniach. Bufor zmienia się dopiero wtedy, gdy wszystkie są poprawne. |
+| `input`            | Ustaw wszystkie pola naraz: `input pole wartość pole wartość ...`. Każde pole podaj dokładnie raz, w dowolnej kolejności; tablica z kompletem wartości to jedno pole. Kolejne pary mogą stać w następnych liniach. Bufor zmienia się dopiero wtedy, gdy wszystkie są poprawne. |
 | `status`           | Wypisz stan payload: `clean`, `fetched`, `changed`, `stored`, `error`.                      |
 | `hex` / `dec`      | Przełącz format wejścia/wyjścia pól `BYTE`, `INTEGER`, `UINT` i `RATIONAL` między szesnastkowym a dziesiętnym. Numery rekordów i pozycje są zawsze dziesiętne. |
 
@@ -245,6 +247,10 @@ W wydaniach do 0.1.16 włącznie `setpos` ustawia tylko pola `BYTE`, `INTEGER`, 
 | `system polecenie`   | Wywołaj polecenie powłoki.                                                               |
 | `#` lub `rem`        | Linia komentarza (ignorowana). `#` nie wypisuje nawet promptu.                           |
 
+Po `storage db` nazwa względna w `dropfile` oznacza plik w magazynie: `dropfile inputdb }` usuwa `db/inputdb`. Jeżeli nazwa zaczyna się od katalogu magazynu, katalog nie jest dodawany drugi raz, więc `dropfile db/x }` usuwa `db/x`. Polecenie `open` tak nie działa: `open db/x` otwiera `db/db/x`. Ścieżka bezwzględna oznacza dokładnie wskazany plik.
+
+Wydania do 0.1.18 włącznie usuwają plik z katalogu bieżącego, gdy jego nazwa zawiera nazwę magazynu: przy `storage db` polecenie `dropfile inputdb }` kasuje tam `./inputdb`. Podawaj w nich nazwę z katalogiem magazynu, np. `dropfile db/inputdb }`.
+
 W wydaniach do 0.1.16 włącznie pierwsze `rox` w sesji nie włącza usuwania, a `rox` i `quitdrop` zostawiają plik `.shadow` i segmenty `RETENTION`. Nowy artefakt o tej samej nazwie odczytuje wtedy stare wartości. Przed ponownym użyciem nazwy usuń te pliki ręcznie.
 
 ---
@@ -270,6 +276,7 @@ Po rozpoczęciu sesji błąd polecenia nie kończy programu ani nie zmienia kodu
 | `<polecenie>: missing ...` | W linii polecenia zabrakło argumentu, np. `set: missing BYTE value` albo `read: missing record number`. | Dopisz argument w tej samej linii. |
 | `<polecenie>: '...' is not a valid ...` | Słowo nie jest liczbą dziesiętną (`record number`, `number of records`, `capacity`, `position`) albo wartością typu pola (`BYTE value`). | Popraw argument; reguły opisuje [zapis wartości](#zapis-wartości). |
 | `set: unknown field '...'`, `input: unknown field '...'` | Schemat nie ma pola o tej nazwie. | Sprawdź nazwy poleceniem `desc`. |
+| `input: field '...' given twice` | To samo pole podano w jednym `input` drugi raz. | Podaj każde pole raz. Jeśli schemat ma dwa pola o tej samej nazwie, użyj `setpos`. |
 | `setpos: position N is out of range - the record has M element(s), counted from 0` | Pozycja wykracza poza rekord. To samo dotyczy `getpos: ...`. | Policz elementy pól według `desc`; ostatni ma pozycję o jeden mniejszą od `M`. |
 | `cap: capacity N is out of range 0..65536` | Pojemność bufora cofania spoza zakresu. | Podaj wartość z zakresu. |
 | `dropfile: the list has to end with '}' on the same line - nothing removed` | W linii `dropfile` brakuje klamry zamykającej listę. | Dopisz `}` oddzielone spacją. |

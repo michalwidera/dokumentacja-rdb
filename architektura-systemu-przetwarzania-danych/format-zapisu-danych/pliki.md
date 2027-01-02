@@ -433,6 +433,8 @@ Dzięki temu plik `.meta` rośnie wyłącznie przy **zmianie wzorca null** - nie
 
 Strumień z `RETENTION` albo `VOLATILE` trzyma tylko najnowsze rekordy, więc jego indeks ma stałą granicę także wtedy, gdy wzorzec zmienia się co rekord. Wpisy rekordów, których magazyn już nie ma, silnik scala co pewien czas w jeden wpis z ich łączną liczbą i wzorcem samych `NULL`. Numeracja się nie zmienia: `meta` w `xtrdb` nadal podaje liczbę wszystkich zapisanych rekordów. Znaczniki przerw sprzed scalonych rekordów znikają razem z nimi. Wydania do 0.1.16 włącznie nie scalają wpisów i tam plik rośnie bez końca.
 
+Scalony indeks powstaje w pliku tymczasowym `<indeks>.tmp.<pid>.<n>`, który dopiero gotowy zastępuje `.meta`. Silnik zakłada go wyłącznie jako nowy plik, więc nie nadpisze pliku użytkownika. Pozostałość po przerwanym procesie usuwa następne otwarcie indeksu do zapisu. Jeżeli nazwa w `FILE` ma ponad 236 znaków, plik tymczasowy może nie powstać: dziennik zawiera wtedy `ERROR`, dane pozostają poprawne, a indeks rośnie. Wydania do 0.1.18 włącznie używają stałej nazwy `<strumień>.meta.tmp` w katalogu `STORAGE` i niszczą plik użytkownika o tej nazwie, także gdy jest on źródłem tego samego planu.
+
 ### Persystencja i odtwarzanie stanu
 
 Po restarcie procesu nowy obiekt `metaData` wczytuje plik przez `loadIndex()` (sekwencja na Rys. 19):

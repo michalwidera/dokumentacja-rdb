@@ -46,7 +46,7 @@ Zastanawiasz się pewnie dlaczego tylko jedno a nie ponownie dwa? Odpowiedź to 
 
 Dyrektywa `SUBSTRAT` wybiera profil magazynu wyników pośrednich. Przyjmuje nazwę w apostrofach: `memory`, `default`, `direct`, `posix`, `posixshd` albo `generic`, bez względu na wielkość liter. `device` i `textsource` są rodzajami źródeł tylko do odczytu, więc parser odrzuca je jako profile substratów. Domyślny profil `default` zapisuje wyniki pośrednie na dysku; bez retencji ich historia rośnie bez ograniczenia. `SUBSTRAT 'memory'` utrzymuje w RAM tylko historię potrzebną planowi. Właściwości i zastosowania wszystkich obsługiwanych profili opisuje rozdział [Typy STORAGE](../konstrukcja-jezyka-zapytan/polecenie-select/typy-storage.md).
 
-Dodanie zapytania o tych samych operacjach, ale innej nazwie może spowodować deduplikację substratów. Jeśli program, delta i schemat są równoważne, kompilator przepnie odwołania `PUSH_STREAM` na istniejący strumień i usunie duplikat.
+Dodanie zapytania o tych samych operacjach, ale innej nazwie może spowodować deduplikację substratów. Jeśli spełnione są [warunki redukcji](#warunki-redukcji), kompilator przepnie odwołania `PUSH_STREAM` na istniejący strumień i usunie duplikat.
 
 ## Redukcja substratów
 
@@ -54,11 +54,15 @@ Kompilator realizuje optymalizację zwaną **redukcją substratów** (funkcja `d
 
 ### Warunki redukcji
 
-Redukcja substratu do zapytania użytkownika następuje wtedy i tylko wtedy, gdy spełnione są jednocześnie trzy warunki:
+Substrat może zostać zastąpiony innym strumieniem tylko wtedy, gdy spełnione są jednocześnie trzy warunki:
 
 1. **Ten sam kształt schematu** - liczba pól oraz ich typy, rozmiary w bajtach i liczności są identyczne. Nazwy pól nie są porównywane.
 2. **Ta sama delta** - częstotliwość próbkowania strumieni jest taka sama.
 3. **Te same operacje przetwarzania** - sekwencja instrukcji `PUSH_STREAM` / `STREAM_TIMEMOVE` / `STREAM_HASH` itp. jest identyczna.
+
+Gdy substrat ma zastąpić strumień użytkownika, dochodzą trzy warunki. Strumień jest kopią substratu pole w pole, w tej samej kolejności. Jego retencja zostawia nie mniej rekordów niż retencja substratu. Każde odwołanie w planie czyta po zamianie to samo pole co przed nią. Jeżeli któryś nie jest spełniony, substrat zostaje w planie obok strumienia użytkownika.
+
+Wydania do 0.1.18 włącznie sprawdzają tylko typy pól. Strumień z tymi samymi typami, ale z inną kolejnością lub treścią pól, może tam zastąpić substrat, a zapytanie nad podwyrażeniem dostaje wtedy błędne wartości bez komunikatu albo niesłuszną odmowę. Nazwij w nich podwyrażenie osobnym strumieniem, np. `SELECT * STREAM shifted FROM src>1`, i użyj go w `FROM shifted+aux`.
 
 ### Przykład redukcji
 
@@ -68,11 +72,11 @@ Rozważmy zapytanie z kanonicznymi deklaracjami:
 DECLARE a BYTE, b INTEGER   STREAM core0, 0.1 TEXTFILE 'sensor_a.txt'
 DECLARE c INTEGER, d FLOAT  STREAM core1, 0.2 TEXTFILE 'sensor_b.txt'
 
-SELECT merged[0]  STREAM merged  FROM (core0 > 2) + core1
-SELECT shifted[0] STREAM shifted FROM core0 > 2
+SELECT merged[0] STREAM merged  FROM (core0 > 2) + core1
+SELECT *         STREAM shifted FROM core0 > 2
 ```
 
-Bez redukcji kompilator wygenerowałby trzy strumienie: substrat `STREAM_TIMEMOVE_2_core0`, `merged` i `shifted`. Substrat i `shifted` mają identyczną strukturę - ten sam strumień źródłowy `core0` i tę samą operację `>2`. Po redukcji substrat jest usuwany, a odwołanie `PUSH_STREAM(STREAM_TIMEMOVE_2_core0)` w `merged` zostaje zastąpione przez `PUSH_STREAM(shifted)`:
+Bez redukcji kompilator wygenerowałby trzy strumienie: substrat `STREAM_TIMEMOVE_2_core0`, `merged` i `shifted`. Substrat i `shifted` mają identyczną strukturę: ten sam strumień źródłowy `core0`, tę samą operację `>2` i te same pola, bo `*` kopiuje cały rekord. Przy `SELECT shifted[0]` substrat zostałby w planie, bo `shifted` miałby jedno pole zamiast dwóch. Po redukcji substrat jest usuwany, a odwołanie `PUSH_STREAM(STREAM_TIMEMOVE_2_core0)` w `merged` zostaje zastąpione przez `PUSH_STREAM(shifted)`:
 
 ```rasm
 {{#include ../regen/out/substrate-shift.txt}}
@@ -119,6 +123,8 @@ W wydruku `xretractor -c` kilka zapytań `SELECT` może odczytywać ten sam subs
 
 Każdy nazwany strumień zachowuje własną nazwę, deskryptor, reguły, ustawienia retencji i sposób zapisu. Nadal można odpytywać go osobno przez `xqry`. Przy dołączaniu zapytań ad hoc kompilator pozostawia istniejące strumienie bez zmian.
 
+W wydaniach do 0.1.18 włącznie zapytanie z przestawioną sumą może bez komunikatu dostać wartości innego zapytania, np. `SELECT src[0] STREAM z FROM (src>2)+(src>1)` obok `SELECT src[0] STREAM y FROM (src>1)+(src>2)`. Nazwij w nich składniki osobnymi strumieniami, np. `SELECT * STREAM a FROM src>1`, i odwołuj się do nich: `a[0]`.
+
 ## Eliminacja duplikatów substratów
 
 Gdy kilka zapytań korzysta z tej samej operacji strumieniowej – np. `core0 + core1` – faza ekstrakcji substratów (`extractIntermediateStreams`) tworzy dla każdego z nich osobny substrat. Bez kolejnej fazy naprawczej w grafie powstawałyby równoległe, identyczne węzły pośrednie obliczające dokładnie tę samą wartość.
@@ -129,7 +135,9 @@ Substrat generowany jest dla każdego zapytania, którego program zawiera więce
 
 Nowo powstałemu substratowi nadawana jest nazwa zbudowana z symbolu operacji, jej parametru oraz nazw operandów, np. `STREAM_ADD_core1_core0`, `STREAM_TIMEMOVE_2_core0` albo `STREAM_AGSE_1_10_core0` (funkcja `composeStreamName` w `compiler.cpp`). Parametr jest częścią tożsamości: dwa różne okna nad tym samym źródłem nie mogą otrzymać tej samej nazwy. Znaki niedozwolone w identyfikatorze są kodowane, np. liczba ujemna używa `N`, a kreska ułamkowa `_`.
 
-Czytelna nazwa rośnie wraz ze złożonością klauzuli `FROM` i jest jednocześnie nazwą pliku substratu. Po przekroczeniu 200 bajtów kompilator zachowuje nazwę operatora, a resztę zastępuje stabilnym, 16-znakowym skrótem FNV-1a, np. `STREAM_ADD_x92741c15f69ba93f`. Dzięki temu szerokie wyrażenie nie przekracza systemowego `NAME_MAX`; ta sama struktura planu zawsze dostaje tę samą nazwę, a inna kolejność operandów daje inny skrót. `validateSubstratNameUniqueness()` odrzuca nazwę oznaczającą dwa różne programy, zarówno przy kolizji skrótu, jak i zwykłych nazw z podkreśleniami, np. `A_B + C` oraz `A + B_C`. Pierwsza kontrola odbywa się przed sortowaniem po nazwach, aby drugi program nie zniknął z planu; identyczne duplikaty są dozwolone. Kolejność opisują [Przebiegi kompilacji](przebiegi-kompilacji.md#validatesubstratnameuniqueness).
+Czytelna nazwa rośnie wraz ze złożonością klauzuli `FROM` i jest jednocześnie nazwą pliku substratu. Po przekroczeniu 200 bajtów kompilator zachowuje nazwę operatora, a resztę zastępuje stabilnym, 16-znakowym skrótem FNV-1a, np. `STREAM_ADD_x92741c15f69ba93f`. Dzięki temu szerokie wyrażenie nie przekracza systemowego `NAME_MAX`; ta sama struktura planu zawsze dostaje tę samą nazwę, a inna kolejność operandów daje inny skrót. `validateSubstratNameUniqueness()` odrzuca nazwę oznaczającą dwa różne programy, zarówno przy kolizji skrótu, jak i zwykłych nazw z podkreśleniami, np. `A_B + C` oraz `A + B_C`. Pierwsza kontrola odbywa się przed sortowaniem po nazwach, aby drugi program nie zniknął z planu; identyczne duplikaty substratów są dozwolone. Kolejność opisują [Przebiegi kompilacji](przebiegi-kompilacji.md#validatesubstratnameuniqueness).
+
+Nie nadawaj własnym strumieniom nazw zaczynających się od `STREAM_`. Taka nazwa jest poprawna tylko dopóty, dopóki w planie nie powstanie strumień pośredni o tej samej nazwie. W wydaniach do 0.1.18 włącznie strumień użytkownika o takiej nazwie zastępuje dane strumienia pośredniego bez żadnego komunikatu, a zapytanie nad podwyrażeniem dostaje błędne wartości.
 
 W programie zapytania macierzystego token operatora zastępowany jest tokenem `PUSH_STREAM` wskazującym na substrat.
 
@@ -143,7 +151,7 @@ Sprawdź w [wydruku planu](debugowanie-kompilacji.md), które strumienie czytaj�
 
 Po ekstrakcji substratów i wyznaczeniu interwałów czasowych kompilator uruchamia krok `deduplicateSubstrats()`. Algorytm działa iteracyjnie – pętla `while(changed)` powtarza przeszukiwanie aż do momentu, gdy żadna para duplikatów nie zostanie już znaleziona.
 
-W każdym przebiegu dla każdej pary substratów `(it, it2)` sprawdzane są kolejno pięć warunków równoważności:
+W każdym przebiegu dla każdej pary `(it, it2)`, w której `it` jest substratem, sprawdzane jest kolejno pięć warunków równoważności:
 
 1. **Interwał czasowy** – `it->rInterval == it2->rInterval`
 2. **Długość programu** – liczba tokenów w `lProgram` musi być identyczna
@@ -151,11 +159,13 @@ W każdym przebiegu dla każdej pary substratów `(it, it2)` sprawdzane są kole
 4. **Zawartość programu** – każdy token porównywany jest według typu polecenia (`getCommandID()`) i wartości parametru (`getVT()`)
 5. **Zawartość schematu** – każde pole porównywane jest według typu (`rtype`), rozmiaru w bajtach (`rlen`) i liczności (`rarray`)
 
-Jeśli wszystkie warunki są spełnione, substrat `it` uznawany jest za duplikat substratu `it2`. Kompilator przechodzi przez cały `coreInstance` i we wszystkich tokenach `PUSH_STREAM` odnoszących się do starej nazwy (`it->id`) podstawia nową nazwę (`it2->id`). Następnie duplikat jest usuwany z listy zapytań (`coreInstance.erase(it)`), a pętla startuje od początku.
+Strumień użytkownika musi dodatkowo spełnić warunki z sekcji [Warunki redukcji](#warunki-redukcji). Przy zapytaniu ad hoc węzły działającego planu nie są łączone z nowymi.
+
+Jeśli wszystkie warunki są spełnione, substrat `it` uznawany jest za duplikat strumienia `it2`. Kompilator przechodzi przez cały `coreInstance` i we wszystkich tokenach `PUSH_STREAM` odnoszących się do starej nazwy (`it->id`) podstawia nową nazwę (`it2->id`). Następnie duplikat jest usuwany z listy zapytań (`coreInstance.erase(it)`), a pętla startuje od początku.
 
 ### Miejsce w potoku kompilacji
 
-Deduplikacja następuje po ustaleniu interwałów i uproszczeniu przesunięć w przeplocie, przed drugą kontrolą nazw substratów. Pełną kolejność etapów `compiler::compile()` podaje [Łańcuch etapów](przebiegi-kompilacji.md#łańcuch-etapów).
+Deduplikacja następuje po ustaleniu interwałów, rozwiązaniu odwołań do pól i uproszczeniu przesunięć w przeplocie, przed drugą kontrolą nazw substratów. Pełną kolejność etapów `compiler::compile()` podaje [Łańcuch etapów](przebiegi-kompilacji.md#łańcuch-etapów).
 
 Po optymalizacji nazwy pól strumieni publicznych muszą nadal zgadzać się z deskryptorami `.desc`. Kompilator oblicza ogony dla ostatecznego planu. Końcowe sortowanie topologiczne ustawia producentów przed ich konsumentami.
 
@@ -184,7 +194,7 @@ Graf po deduplikacji to dokładnie to, co zwraca `xretractor -c -d` - kompilator
 
 ## Wchłonięcie substratu przez jawny strumień
 
-Pętla wewnętrzna w `deduplicateSubstrats()` nie sprawdza flagi `isSubstrat` dla kandydata `it2` - sprawdzenie to istnieje tylko w pętli zewnętrznej. Oznacza to, że substrat automatyczny może zostać wchłonięty nie tylko przez inny substrat, ale przez **dowolny strumień o identycznym programie i schemacie** - w tym przez strumień zdefiniowany jawnie przez użytkownika.
+Pętla zewnętrzna w `deduplicateSubstrats()` wybiera tylko substraty, ale kandydatem `it2` w pętli wewnętrznej może być także strumień użytkownika. Substrat automatyczny może więc zostać wchłonięty nie tylko przez inny substrat, ale też przez zdefiniowany jawnie **strumień, który spełnia [warunki redukcji](#warunki-redukcji)**.
 
 Rozważmy zapytanie zawierające wyłącznie złożone wyrażenie:
 
@@ -238,10 +248,7 @@ Po wchłonięciu `deduplicateSubstrats()` przepina `PUSH_STREAM` z `STREAM_ADD_s
 
 ### Aktualizacja lSchema w deduplicateSubstrats
 
-Aby uniknąć tej rozbieżności, `deduplicateSubstrats()` po zaktualizowaniu tokenów `PUSH_STREAM` wykonuje dodatkowy przebieg przez `lSchema` wszystkich zapytań i przepisuje:
-
-- tokeny `PUSH_ID(stara_nazwa, N)` na `PUSH_ID(nowa_nazwa, N)` - to przypadek pól z `buildOutputSchema` dla `STREAM_ADD`,
-- tokeny `PUSH_ID2("stara_nazwa[N]")` na `PUSH_ID2("nowa_nazwa[N]")` - to przypadek symbolicznych nazw tworzonych przez `buildOutputSchema` dla `STREAM_TIMEMOVE`, `STREAM_HASH`, `STREAM_SUBTRACT`.
+Aby uniknąć tej rozbieżności, `deduplicateSubstrats()` po zaktualizowaniu tokenów `PUSH_STREAM` wykonuje dodatkowy przebieg przez `lSchema` wszystkich zapytań i przepisuje tokeny `PUSH_ID(stara_nazwa, N)` na `PUSH_ID(nowa_nazwa, N)`. Nazwy symboliczne, które `buildOutputSchema` tworzy dla `STREAM_TIMEMOVE`, `STREAM_HASH` i `STREAM_SUBTRACT`, są już wtedy rozwiązane do tej samej postaci przez `resolveFieldReferences()`.
 
 Wyjście kompilatora (`xretractor -c`) dla strumienia `merged` z powyższego przykładu:
 

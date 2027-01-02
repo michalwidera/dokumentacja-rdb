@@ -22,7 +22,7 @@ Diagram składni (railroad) przedstawiony na Rys. 4 został wygenerowany na pods
 
 Osoby posługujące się językiem SQL zauważą od razu że przedstawione powyżej polecenie odbiega znacząco od tego co znają z zakresu relacyjnych baz danych.
 
-Pierwsza różnica poza składnią to fakt że polecenia te wprowadzone do systemu realizują się aż do zakończenia pracy systemu. Każde polecenie SELECT jest zapytaniem ciągłym. Klauzula STREAM wymaga nadania przez twórcę każdemu zapytaniu unikalnej nazwy. O ile wyrażenia algebraiczne na liście klauzuli SELECT nie odbiegają od formy znanej z systemów relacyjnych o tyle strumieniowe wyrażenie algebraiczne musi spełniać warunki przedstawione w poprzednim rozdziale dotyczącym wyrażeń algebraicznych. Opcjonalne klauzule FILE oraz RETENTION zapewniają procesy kierowania wyników i zarządzania formą ich retencji. Stare, podzielone pliki wynikowe mogą być usuwane na bieżąco zapewniając systemowi miejsce na nowe dane w ruchu ciągłym. Zasady nazywania plików wyniku opisuje [Klauzula FILE](klauzula-file.md).
+Pierwsza różnica poza składnią to fakt że polecenia te wprowadzone do systemu realizują się aż do zakończenia pracy systemu. Każde polecenie SELECT jest zapytaniem ciągłym. Klauzula STREAM wymaga nadania przez twórcę każdemu zapytaniu unikalnej nazwy. Plan, w którym dwa polecenia `SELECT` lub `DECLARE` definiują tę samą nazwę, jest odrzucany, także gdy obie definicje są identyczne. Wydania do 0.1.18 włącznie pomijają jedną z takich definicji bez komunikatu. O ile wyrażenia algebraiczne na liście klauzuli SELECT nie odbiegają od formy znanej z systemów relacyjnych o tyle strumieniowe wyrażenie algebraiczne musi spełniać warunki przedstawione w poprzednim rozdziale dotyczącym wyrażeń algebraicznych. Opcjonalne klauzule FILE oraz RETENTION zapewniają procesy kierowania wyników i zarządzania formą ich retencji. Stare, podzielone pliki wynikowe mogą być usuwane na bieżąco zapewniając systemowi miejsce na nowe dane w ruchu ciągłym. Zasady nazywania plików wyniku opisuje [Klauzula FILE](klauzula-file.md).
 
 Przykładem zapytania tworzącego nowy strumień danych może być następujące polecenie w języku RQL.
 
@@ -43,7 +43,7 @@ SELECT cells[$] STREAM cell[4] FROM cells
 SELECT *        STREAM grouped FROM cell[0]#cell[1]#cell[2]#cell[3]
 ```
 
-Pierwsze polecenie `SELECT` tworzy fizyczne strumienie `cell$0`, `cell$1`, `cell$2` i `cell$3`. Odwołanie `cell[2]` w klauzuli `FROM` oznacza instancję `cell$2`; w wyrażeniu listy `SELECT` zapis `cells[2]` nadal oznacza pole o indeksie 2.
+Pierwsze polecenie `SELECT` tworzy fizyczne strumienie `cell$0`, `cell$1`, `cell$2` i `cell$3`. Odwołanie `cell[2]` w klauzuli `FROM` oznacza instancję `cell$2`; w wyrażeniu listy `SELECT` zapis `cells[2]` nadal oznacza pole o indeksie 2. W zapytaniu [ad hoc](../../realizacja-zapytan/zapytania-ad-hoc.md) instancję działającej rodziny wskazuje się tak samo.
 
 W szablonie `$` może wystąpić:
 

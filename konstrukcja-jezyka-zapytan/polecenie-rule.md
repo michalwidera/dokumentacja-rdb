@@ -77,6 +77,28 @@ Reguła może być podpięta wyłącznie pod strumień zadeklarowany poleceniem 
 RULE r1 ON core0 WHEN core0[0] > 10 DO SYSTEM 'echo alarm'
 ```
 
+### Reguła na rodzinie strumieni
+
+Reguła może wskazywać całą rodzinę z [generatora](polecenie-select/#generatory-strumieni) albo jedną jej instancję:
+
+```rql
+SELECT w[$] STREAM ch[2] FROM w
+RULE high ON ch WHEN ch[0] > 5 DO DUMP 0 TO 1
+RULE low ON ch$1 WHEN ch$1[0] < 2 DO DUMP 0 TO 1
+```
+
+Regułę `high` dostaje każda instancja i ocenia w niej własny rekord. Reguła `low` działa tylko na `ch$1`. `DO SET` jest dozwolone na jednej instancji, ale nie na całej rodzinie, a `$` nie ma w regule wartości. Jeżeli plan ma też zwykły strumień `ch`, `ON ch` wskazuje ten strumień.
+
+Przez `xqry -a` podaj instancję, bo nazwa całej rodziny jest tam odrzucana. Polecenie ujmij w apostrofy; w cudzysłowie powłoka wstawi w miejsce `$1` własny parametr:
+
+```bash
+xqry -a 'RULE low ON ch$1 WHEN ch$1[0] < 2 DO DUMP 0 TO 1'
+```
+
+Dwie reguły `DO DUMP` nie mogą pisać do jednego pliku. Kompilator odrzuca np. regułę `a_b` na rodzinie `ch` obok reguły `b` na strumieniu `ch$1_a`: `would write the same dump file`.
+
+W wydaniach do 0.1.18 włącznie `ON ch$1` działa tylko przez `xqry -a`, a reguła na rodzinie nie może czytać rekordu instancji.
+
 ### Warunek WHEN
 
 Warunek to wyrażenie logiczne ewaluowane do wartości prawda/fałsz po każdej nowej próbce strumienia.

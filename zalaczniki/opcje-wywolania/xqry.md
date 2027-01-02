@@ -60,7 +60,7 @@ xqry --server pomiary --kill
 
 Bez tej opcji klient czyta magistralę bieżącej przestrzeni nazw: domyślną `xrdbbus_v7` albo `xrdbbus_v7_<namespace>` przy ustawionym `RDB_NAMESPACE`. Przy jednej żywej instancji wybiera ją automatycznie. Przy kilku instancjach `--select` i `--detail` trafiają do właściciela podanego strumienia. Polecenia dotyczące całej instancji (`--hello`, `--dir`, `--vars`, `--horizon`, `--kill`, `--reset`) są niejednoznaczne i wymagają `--server`. Zbiorcza lista `--bus` opisana niżej nie zmienia tego routingu.
 
-Routing ad hoc analizuje źródła z `FROM`, a dla `RULE` strumień z `ON`. Wszystkie muszą należeć do jednego serwera. `DECLARE` nie zawiera adresata, więc przy wielu instancjach również wymaga `--server`. Literówka w nazwie i zapytanie przecinające granicę serwerów są odrzucane przed wysłaniem polecenia.
+Routing ad hoc analizuje źródła z `FROM`, a dla `RULE` strumień z `ON`. Zapis `ch[1]` w `FROM` oznacza rodzinę `ch`, a samo `ch` - strumień o tej nazwie. Wszystkie muszą należeć do jednego serwera. `DECLARE` nie zawiera adresata, więc przy wielu instancjach również wymaga `--server`. Literówka w nazwie i zapytanie przecinające granicę serwerów są odrzucane przed wysłaniem polecenia.
 
 ## Lista instancji: `--bus`
 
@@ -328,7 +328,9 @@ W wydaniach do 0.1.16 włącznie `--kill` podane z innym poleceniem wykonuje tyl
 
 `--wait-server` odpytuje dostępność IPC zgodnie z `timing.server_startup_wait_s` i `timing.server_startup_poll_ms`. Przy jawnej nazwie czeka na nią. Bez nazwy ponawia routing: historycznie czeka na instancję bezimienną, a po pojawieniu się jednej nazwanej instancji wybiera ją automatycznie. Niejednoznaczność przy wielu serwerach jest zgłaszana od razu. `--bus` nie wymaga serwera i ignoruje czekanie.
 
-Gotowość wymaga otwieralnych obiektów IPC i żywej instancji w magistrali. Gdy magistrala jest niedostępna, sprawdzana jest utrzymywana blokada tożsamości IPC. Same obiekty pozostawione po awarii nie oznaczają gotowego serwera.
+Gotowość wymaga otwieralnych obiektów IPC i żywej instancji w magistrali. Gdy magistrala jest niedostępna, sprawdzana jest utrzymywana blokada tożsamości IPC. Blokada musi być zajęta bez przerwy przez 500 ms, więc taki serwer jest uznawany za gotowy o około pół sekundy później. Same obiekty pozostawione po awarii nie oznaczają gotowego serwera.
+
+Wydania od 0.1.12 do 0.1.18 mogą przy niedostępnej magistrali uznać za gotowy serwer właśnie zabity, po którym sprząta inny serwer. Polecenie kończy się wtedy błędem; wystarczy je powtórzyć.
 
 Typowy wzorzec testowy:
 

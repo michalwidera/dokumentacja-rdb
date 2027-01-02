@@ -78,7 +78,7 @@ Nieużyta zmienna powoduje ostrzeżenie `declared but never used`, także przy `
 
 Wartości strukturalne ustalają kształt planu i czas przetwarzania; można tam używać literałów albo `LET`. VAR w argumencie okna rekordowego jest odrzucana, ponieważ historyczny rekord nie niesie historycznej wartości zmiennej. Aby najpierw utrwalić przeskalowane wartości, utwórz osobny strumień `SELECT`, a okno oblicz nad jego polami.
 
-Warunek i prawa strona `SET` korzystają z bieżącego rekordu strumienia wskazanego przez `ON`, stałych `LET` i zmiennych planu. Odwołanie do pola innego strumienia, reduktor strumieniowy albo okno rekordowe w `SET` są odrzucane; potrzebne dane należy wcześniej obliczyć w `SELECT`. Cel `ON` musi być strumieniem utworzonym przez `SELECT`. Reguła `SET` na całej rodzinie generatora jest odrzucana: jej kopie pisałyby jedną zmienną z tym samym pierwszeństwem. VAR jest wspólna dla planu, a stan osobny dla kanałów wymaga osobnych deklaracji i reguł.
+Warunek i prawa strona `SET` korzystają z bieżącego rekordu strumienia wskazanego przez `ON`, stałych `LET` i zmiennych planu. Odwołanie do pola innego strumienia, reduktor strumieniowy albo okno rekordowe w `SET` są odrzucane; potrzebne dane należy wcześniej obliczyć w `SELECT`. Cel `ON` musi być strumieniem utworzonym przez `SELECT`. Reguła `SET` na całej rodzinie generatora jest odrzucana: jej kopie pisałyby jedną zmienną z tym samym pierwszeństwem. VAR jest wspólna dla planu, a stan osobny dla kanałów wymaga osobnych deklaracji i reguł. Każda reguła wskazuje wtedy swój kanał, np. `ON ch$1`.
 
 ## Zapis widoczny od następnego slotu
 

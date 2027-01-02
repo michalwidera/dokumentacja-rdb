@@ -44,16 +44,19 @@ Kolejność przebiegów i kontroli definiuje funkcja `compiler::compile()`:
 - `validateSubstratNameUniqueness` - pierwsza kontrola nazw przed sortowaniem
 - `expandSchemaWildcards` - rozwinięcie `*` oraz `[_]`
 - `resolveStreamIntervals` - interwały strumieni, wykrywanie pętli
+- `checkFieldNameReferences` - jednoznaczność nazw pól
+- `resolveFieldReferences` - odwołania do pól jako indeksy płaskie
+- `checkInterleaveReferences` - odwołania do składowych przeplotu
 - `factorMatchedHashTimeMoves` - uproszczenie przesunięć w przeplocie
 - `deduplicateSubstrats` - eliminacja powtórzonych substratów
 - `validateSubstratNameUniqueness` - jednoznaczność nazw substratów
-- `resolveFieldReferences` - odwołania do pól jako indeksy płaskie
 - `resolveWindowAggregates` - grupy agregatów okna rekordowego
 - `inferFieldShapes` - typ, długość i krotność każdego pola
 - `checkRuleConditionShapes` - obliczalność warunków `RULE`
 - `simplifyFieldExpressions` - uproszczenie programów pól i reguł
 - `shareEquivalentSelectComputations` - współdzielenie równoważnych `SELECT`
 - `localizeFieldOffsets` - przesunięcia pól w buforze wejściowym
+- `returnRunningPrograms` - przywrócenie programów działających strumieni (ad hoc)
 - `computeLogicalOrigin` - początek logiczny strumienia
 - `computeStartupLatency` - ogon startowy
 - `computeRequiredCapacities` - wymagana historia buforów
@@ -91,13 +94,29 @@ Sprowadza każde wyrażenie FROM do postaci co najwyżej dwuargumentowej. Złoż
 
 #### expandSchemaWildcards
 
-Rozwija symbol `*` w klauzuli SELECT oraz indeks `[_]`. Gwiazdkę zastępuje listą pól wynikających ze schematu strumienia źródłowego. Formułę z `x[_]` powiela zgodnie z liczbą slotów, które `x` wnosi do rekordu całej klauzuli `FROM`, a nie według własnej szerokości strumienia `x`. Dzięki temu jednopolowy `x` pod oknem `x@(1,5)` daje pięć elementów. Jeżeli wkład wskazanej nazwy nie tworzy w `FROM` spójnego bloku pól, kompilacja kończy się błędem zamiast przyjąć przypadkową szerokość.
+Rozwija symbol `*` w klauzuli SELECT oraz indeks `[_]`. Gwiazdkę zastępuje listą pól wynikających ze schematu strumienia źródłowego. Zapis `X.*` daje tylko pola, które `X` wnosi do rekordu klauzuli `FROM`. Formułę z `x[_]` powiela zgodnie z liczbą slotów, które `x` wnosi do rekordu całej klauzuli `FROM`, a nie według własnej szerokości strumienia `x`. Dzięki temu jednopolowy `x` pod oknem `x@(1,5)` daje pięć elementów. Jeżeli wkład wskazanej nazwy nie tworzy w `FROM` spójnego bloku pól, kompilacja kończy się błędem zamiast przyjąć przypadkową szerokość. Tu zapada też odmowa przeplotu składowych o różnej liczbie pól, niezależnie od postaci listy `SELECT`.
 
 Na tym etapie schematy pochodne rozwijają liczbowy wpis `T[N]` do N pól skalarnych. Deskryptor deklaracji nadal zachowuje jeden wpis tablicowy, a układ bajtów i kolejność płaskich slotów nie zmieniają się. `STRING[N]` pozostaje jednym polem tekstowym. Dzięki temu operatory pochodne, reduktory, AGSE i payload używają tej samej jednostki indeksowania. Patrz [Rozwijanie symbolu \*](rozwijanie-symbolu.md) i [Przetwarzanie symbolu \_](przetwarzanie-symbolu-_.md).
 
 #### resolveStreamIntervals (← tu wykrywane są pętle)
 
 Wyznacza interwał czasowy (delta) każdego strumienia na podstawie operatorów algebraicznych i interwałów strumieni wejściowych. Algorytm iteracyjny - w każdej rundzie rozwiązuje tyle strumieni, ile jest możliwe. Agregat okna rekordowego w liście `SELECT` nie zmienia interwału i wymaga pojedynczego odwołania do strumienia w `FROM`; złożona klauzula jest tutaj odrzucana. Etap wykrywa cykliczne zależności zatrzymując się, gdy liczba nierozwiązanych strumieni przestaje maleć - patrz [Rozwiązywanie interwałów](rozwiazywanie-interwalow.md) i [Wykrywanie pętli](wykrywanie-petli.md).
+
+#### checkFieldNameReferences
+
+Sprawdza odwołania przez nazwę pola na liście `SELECT` i w regułach. Nazwa użyta bez strumienia i obecna w obu źródłach sumy kończy kompilację, a komunikat podaje jednoznaczne zapisy przez indeks. Tu powstaje też ostrzeżenie o nazwach, które w wydaniu 0.1.18 wskazywały inne pole. Zobacz [Rozwijanie symbolu \*](rozwijanie-symbolu.md#nazwy-pól-przy-pojedynczym-źródle).
+
+#### resolveFieldReferences
+
+Przekształca odwołania do pól ze schematów źródłowych na indeksy płaskie w schemacie wynikowym. Obsługuje aliasowanie po sumie - `core0[0]` zamienia na `str1[0]` itp. - oraz zapamiętuje, do którego źródła została rozwiązana goła nazwa pola. Nazwane odwołania zapisane przez użytkownika są śledzone osobno, aby późniejszy przebieg nie pomylił ich z tokenami syntetyzowanymi przez kompilator. Goła nazwa liczbowej tablicy jest odrzucana: `a` nie znaczy `a[0]`; trzeba podać element. Patrz [Aliasowanie](aliasowanie.md).
+
+#### checkInterleaveReferences
+
+Odrzuca napisane przez użytkownika `A[0]`, `A.pole`, `A[_]`, `A.*` i gołe nazwy pól, jeżeli wskazują składową osiąganą przez `#`. Kontrola stoi przed optymalizacjami, więc jej wynik nie zależy od przełączników `RDB_OPT_*` ani od reszty planu. Na przykład `SELECT v STREAM y FROM (src>1)#(src2>1)` jest zawsze odrzucane, a `SELECT *` i `y[0]` nad tym samym `FROM` są zawsze przyjmowane.
+
+Kontrola obejmuje także źródła ukryte w automatycznych substratach. Takie odwołanie w warunku `RULE` odrzuca już `resolveFieldReferences`, bo reguła czyta tylko rekord swojego strumienia. Legalne pozostają odwołania przez nazwę strumienia wynikowego, niekwalifikowane `*` oraz jawne odzyskanie składowej przez `&` lub `%`.
+
+Wydania do 0.1.18 włącznie mogą przyjąć `SELECT v` nad `(src>1)#(src2>1)`. Wynik zawiera wtedy na przemian wartości obu źródeł.
 
 #### factorMatchedHashTimeMoves
 
@@ -111,11 +130,9 @@ Optymalizacja: jeśli dwa zapytania korzystają z tej samej operacji pośredniej
 
 #### validateSubstratNameUniqueness
 
-Sprawdza, czy dwa substraty o tej samej nazwie opisują ten sam program. Kontrola działa po `extractIntermediateStreams`, przed pierwszym sortowaniem topologicznym w `expandSchemaWildcards`, i ponownie po deduplikacji. Podkreślenia w zwykłych nazwach również mogą powodować kolizję: `A_B + C` i `A + B_C` tworzą nazwę `STREAM_ADD_A_B_C`. Nazwy dłuższe niż 200 bajtów są stabilnie skracane przez `composeStreamName()`, a ten sam warunek chroni także przed kolizją skrótu. Różne programy dają odmowę kompilacji z komunikatem `Substrate name '...' denotes two different programs`; identyczne duplikaty są dozwolone, także przy wyłączonej deduplikacji. Kontrola nie zależy od przełączników optymalizatora. W ad hoc i resecie odmowa wraca do klienta, a serwer nadal działa. Zachowanie sprawdzają `ut_compiler` i `it_plan_error_e4-run`.
+Sprawdza, czy dwa substraty o tej samej nazwie opisują ten sam program. Kontrola działa po `extractIntermediateStreams`, przed pierwszym sortowaniem topologicznym w `expandSchemaWildcards`, i ponownie po deduplikacji. Podkreślenia w zwykłych nazwach również mogą powodować kolizję: `A_B + C` i `A + B_C` tworzą nazwę `STREAM_ADD_A_B_C`. Nazwy dłuższe niż 200 bajtów są stabilnie skracane przez `composeStreamName()`, a ten sam warunek chroni także przed kolizją skrótu. Różne programy dają odmowę kompilacji z komunikatem `Substrate name '...' denotes two different programs`; identyczne duplikaty substratów są dozwolone, także przy wyłączonej deduplikacji. Kontrola nie zależy od przełączników optymalizatora. W ad hoc i resecie odmowa wraca do klienta, a serwer nadal działa. Zachowanie sprawdzają `ut_compiler` i `it_plan_error_e4-run`.
 
-#### resolveFieldReferences
-
-Przekształca odwołania do pól ze schematów źródłowych na indeksy płaskie w schemacie wynikowym. Obsługuje aliasowanie po sumie - `core0[0]` zamienia na `str1[0]` itp. - oraz zapamiętuje, do którego źródła została rozwiązana goła nazwa pola. Nazwane odwołania zapisane przez użytkownika są śledzone osobno, aby późniejszy przebieg nie pomylił ich z tokenami syntetyzowanymi przez kompilator. Goła nazwa liczbowej tablicy jest odrzucana: `a` nie znaczy `a[0]`; trzeba podać element. Patrz [Aliasowanie](aliasowanie.md).
+Ten sam etap odrzuca strumień użytkownika nazwany tak jak strumień pośredni tego planu: `Stream name 'STREAM_TIMEMOVE_1_src' is also the name of an intermediate stream of this plan; rename the stream`. Dotyczy to także strumienia, który jest kopią tego samego podwyrażenia. Odrzuca też plan, w którym dwa polecenia definiują jedną nazwę: `Stream 'out' is defined more than once in this plan; rename one of the definitions`.
 
 #### resolveWindowAggregates
 
@@ -149,9 +166,13 @@ Wydziela wspólne obliczenia zapytań `SELECT` do substratu `STREAM_SELECT_*`. N
 
 Przelicza odwołania do pól (`b[x]`, `c[y]`) na pozycje w spłaszczonym rekordzie wejściowym zapytania, zapisywane pod jego własną nazwą (`result[z]`). Dla sumy `+` offset wynika z liczby pól wcześniejszych składowych. Dla przeplotu `#` oba argumenty dzielą te same pozycje wspólnego schematu; tożsamość składowej nie jest już dostępna przez jej nazwę.
 
-Pozycję da się wyznaczyć tylko dla strumieni z klauzuli `FROM` i dla źródeł osiąganych przez substraty wygenerowane przez kompilator. Odwołanie do źródła strumienia pośredniego, który jest zapytaniem użytkownika - np. `core1[0]` przy `FROM merged` - kończy kompilację błędem `Stream '…' refers to '…', which is not in its FROM clause`. Taki strumień ma własny interwał i bufor, więc pozycji jego źródeł w rekordzie wejściowym konsumenta nie ma czym wyznaczyć.
+Pozycję da się wyznaczyć tylko dla strumieni z klauzuli `FROM` i dla źródeł osiąganych przez substraty wygenerowane przez kompilator. Odwołanie do źródła strumienia pośredniego, który jest zapytaniem użytkownika - np. `core1[0]` przy `FROM merged` - kończy kompilację błędem `Stream '…' refers to '…', which is not in its FROM clause`. Taki strumień ma własny interwał i bufor, więc pozycji jego źródeł w rekordzie wejściowym konsumenta nie ma czym wyznaczyć. Takie odwołanie odrzuca już `resolveFieldReferences`, przed optymalizacjami, więc wynik nie zależy od przełączników `RDB_OPT_*` ani od innych zapytań planu.
 
-Na tym etapie kompilator odrzuca napisane przez użytkownika `A[0]`, `A.pole`, `A[_]`, `A.*` i gołe nazwy pól, jeżeli wskazują składową osiąganą przez `#`. Kontrola obejmuje także warunki `RULE` oraz źródła ukryte w automatycznych substratach. Legalne pozostają odwołania przez nazwę strumienia wynikowego, niekwalifikowane `*` oraz jawne odzyskanie składowej przez `&` lub `%`.
+W wydaniach do 0.1.18 włącznie dwa zapytania z tą samą sumą w `FROM` i tym samym odwołaniem do strumienia spoza niej kończą kompilację komunikatem o wewnętrznym błędzie kompilatora zamiast wskazaniem strumienia.
+
+#### returnRunningPrograms
+
+Działa tylko przy zapytaniu ad hoc, które powtarza podwyrażenie działającego zapytania. Na czas rozwiązywania nazw kompilator odtwarza działającemu substratowi program zapisany w `FROM`. Ten etap przywraca program, który substrat naprawdę wykonuje, zanim powstaną początek logiczny, ogon i pojemność historii. Dzięki temu dołączenie zapytania nie zmienia działających strumieni.
 
 #### computeLogicalOrigin
 
@@ -168,6 +189,10 @@ Jeżeli ogon przekracza `INT_MAX`, kompilator odrzuca plan przed zapisaniem wart
 #### computeRequiredCapacities
 
 Oblicza wymagane pojemności buforów dla każdego strumienia na podstawie odległości między czołem producenta a indeksem czytanym przez konsumenta. Dla przesunięcia `>N` uwzględnia przy tym `N` oraz ogony obu strumieni. Jeśli źródłem jest deklaracja, dochodzą dwa rekordy wyprzedzenia: rekord uzbrojony przy otwarciu storage i zerowy prefetch. Wynik jest ograniczany od dołu do jednego rekordu. Pojemność historii jest wymaganiem wykonawczym, a nie prefiksem wyniku.
+
+Zmiana interwału `-` też czyta historię źródła, także gdy źródłem jest wynik innego zapytania. Na przykład `m-1/2` nad strumieniem `m` o interwale 1/20 s potrzebuje 10 rekordów `m`. W pamięci kompilator powiększa pierścień sam, a za krótką retencję na dysku odrzuca: `Stream 'm' keeps only 3 record(s) on disk under RETENTION 2 2, but the plan reads 10 record(s) back from it`.
+
+W wydaniach do 0.1.18 włącznie `-` nad wynikiem zapytania trzymanym w pamięci albo z krótką retencją na dysku może dostać za małą historię, a silnik kończy się wtedy w trakcie pracy kodem 5. Pomaga podanie historii wprost, np. `SELECT * STREAM m FROM src RETENTION 10 STORAGE MEMORY`.
 
 Agregat okna rekordowego wymaga zachowania co najmniej W kolejnych rekordów wskazanego źródła. Pojemność uwzględnia także jego początek logiczny, ogon i różnicę interwałów tak samo jak pozostałe odczyty historii; nie jest dobierana wyłącznie jako lokalne `W`.
 
@@ -198,4 +223,4 @@ Kolejność węzłów niezależnych od siebie wynika z wcześniejszego sortowani
 Przebiegi przepisujące plan są dodatkowo otoczone kontrolą `verifyUserFieldNamesPreserved()`. Optymalizacja może zmieniać i usuwać substraty wewnętrzne, ale nie może zmienić nazw pól żadnego publicznego strumienia, ponieważ trafiają one do obserwowalnego deskryptora `.desc`.
 
 
-Etapy kontrolne i przepisujące zwracają `"OK"` lub komunikat błędu - wówczas kompilacja się zatrzymuje. Wyniku tego rodzaju nie zwracają `snapshotNamedSourceRefs`, `computeRequiredCapacities` (zwraca mapę pojemności) ani `topologicalSort`. Odwołanie do nieistniejącego strumienia wykrywa `checkStreamReferences` przed przepisywaniem planu; przyczyna wraca jako status kompilacji. `xretractor -c` wypisuje ją w `Check result:` i kończy się kodem 71 na Linuksie. Błędy wewnętrzne kompilatora są oznaczane osobnym prefiksem i nie są przedstawiane jako odmowa planu użytkownika.
+Etapy kontrolne i przepisujące zwracają `"OK"` lub komunikat błędu - wówczas kompilacja się zatrzymuje. Wyniku tego rodzaju nie zwracają `snapshotNamedSourceRefs`, `returnRunningPrograms`, `computeRequiredCapacities` (zwraca mapę pojemności) ani `topologicalSort`. Odwołanie do nieistniejącego strumienia wykrywa `checkStreamReferences` przed przepisywaniem planu; przyczyna wraca jako status kompilacji. `xretractor -c` wypisuje ją w `Check result:` i kończy się kodem 71 na Linuksie. Błędy wewnętrzne kompilatora są oznaczane osobnym prefiksem i nie są przedstawiane jako odmowa planu użytkownika.
