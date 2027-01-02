@@ -2,11 +2,11 @@
 
 W systemie przetwarzane są serie czasowe w trzech postaciach: **artefaktów**, **efemerydów** i **substratów**. Każdy typ ma inne przeznaczenie i inną strategię przechowywania.
 
-Substraty i Artefakty - formalnie niczym nie różnią się w systemie. Jedyna różnica to fakt, że substraty zostały wygenerowane w oparciu o równiania algebry strumieni danych i nie zostały zapisane bezpośrednio w ciągu poleceń dla kompilatora. Jeśli zadeklarujemy strumień Artefaktu, który pokryje postać substratu - substrat zostanie zredukowany. Efemerydy to strumienie, które powstały za pomocą polecenia Declare - zawierają wartości które istnieją tylko przez chwilkę.
+Efemerydy powstają przez `DECLARE`, a artefakty przez `SELECT`. Substraty to strumienie pośrednie tworzone przez kompilator. Dla artefaktów i substratów dostępne są te same profile magazynu.
 
 ### Typy akcesorów składowania
 
-Pole `TYPE` w deskryptorze (lub dyrektywa `STORAGE` w RQL) wybiera implementację `FileInterface`:
+Pole `TYPE` w deskryptorze określa akcesor `FileInterface`. Dla wyniku `SELECT` profil wybiera klauzula `STORAGE`, dla substratów dyrektywa `SUBSTRAT`. Osobna dyrektywa `STORAGE` z nazwą katalogu określa miejsce zapisu.
 
 | Typ (`TYPE_PROFILE`) | Klasa implementacji                    | Zastosowanie                                                      |
 | -------------------- | ------------------------------------------------------- | -------------------------------------------- |
@@ -20,15 +20,17 @@ Pole `TYPE` w deskryptorze (lub dyrektywa `STORAGE` w RQL) wybiera implementacj�
 | `DEVICE`             | `binaryDeviceRO`                       | Urządzenie znakowe albo FIFO, `DECLARE ... DEVICE` (tylko odczyt) |
 | `TEXTSOURCE`         | `textSourceRO`                         | Tekstowe źródło danych wejściowych, `DECLARE ... TEXTFILE` (tylko odczyt) |
 
+W silniku osadzonym strumień wskazany w [`Engine.compile(inputs=...)`](../../zalaczniki/python-jupyter-api.md#rekordy-z-pythona) pobiera rekordy z kolejki `hostQueueRO`. Wewnętrzny typ `HOST` nadaje silnik. W RQL pozostaje zwykła deklaracja źródła.
+
 ***
 
 ## Zestaw plików artefaktu i substratu
 
-Artefakty i substraty zapisywane na dysk mogą być skojarzone z maksymalnie pięcioma plikami:
+Tabela pokazuje pięć rodzajów plików. Przy retencji segmentowej każdy segment ma osobny plik danych i może mieć własny cień. Deskryptor, indeks i cień indeksu są wspólne dla całego strumienia.
 
 | Plik                  | Rozszerzenie         | Cel                                                       |
 | --------------------- | -------------------- | --------------------------------------------------------- |
-| Plik danych binarnych | _(nazwa strumienia)_ | Główny strumień rekordów - append-only                    |
+| Plik danych binarnych | Nazwa strumienia lub ścieżka z `FILE`, przy segmentacji z przyrostkiem `_segment_N` | Rekordy o stałej długości |
 | Plik deskryptora      | `.desc`              | Schemat rekordu (pola, typy, rozmiary, typ składowania)   |
 | Plik metadanych       | `.meta`              | Indeks wartości null i przerw w transmisji (RLE)          |
 | Plik cienia danych    | `.shadow`            | Modyfikacje rekordów bez nadpisywania danych oryginalnych |
@@ -57,11 +59,11 @@ graph TD
 
 _Rys. 15. Zestaw plików artefaktu i ich powiązania_
 
-Diagram na Rys. 15 przedstawia statyczną relację między plikami artefaktu: `.desc` definiuje strukturę rekordu, `.meta` indeksuje null i przerwy, `.shadow` przechowuje opcjonalne nadpisania rekordów, a `.meta.shadow` - odpowiadające im nadpisania wzorców null. Dwa pliki cienia zawsze idą w parze.
+Na rys. 15 deskryptor `.desc` określa układ rekordu, a indeks `.meta` przechowuje wzorce `NULL` i przerwy. Przy korekcie rekordu w magazynie z cieniem nowe bajty trafiają do `.shadow`, a odpowiadający im wzorzec `NULL` do `.meta.shadow`.
 
-Pliki cienia i plik metadanych są opcjonalne. Przy ciągłym napływie danych bez przerw i bez modyfikacji wystarczy sam plik danych binarnych i deskryptor.
+Silnik tworzy `.meta` dla wyników na dysku także wtedy, gdy wszystkie pola mają wartości i nie ma przerw. W takim przebiegu wystarcza jeden wpis RLE. W profilach `DEFAULT` i `POSIXSHD` plik `.shadow` może być pusty, a `.meta.shadow` powstaje przy pierwszej korekcie rekordu.
 
-Efemerydy **nie mają własnego pliku danych** - ich źródłem jest obiekt zewnętrzny (plik tekstowy, urządzenie), którego system nie tworzy ani nie usuwa. Powstaje dla nich natomiast deskryptor `.desc` opisujący schemat odczytu. Indeks `.meta` nie powstaje: dla źródeł deklarowanych wstrzykiwany jest inertny wariant indeksu metadanych, działający wyłącznie w pamięci.
+Dla źródła `DECLARE` silnik tworzy deskryptor `.desc`. Czyta plik wejściowy lub urządzenie bez tworzenia kopii danych i bez zapisywania indeksu `.meta`. Domyślnie plik wejściowy zostaje na dysku. **[`DISPOSABLE`](../../konstrukcja-jezyka-zapytan/polecenie-declare-opcje-odczytu.md#disposable) usuwa plik wejściowy i deskryptor przy zamknięciu magazynu**, również przy wymianie planu.
 
 Strumienie w pamięci (`VOLATILE`, `STORAGE MEMORY`) zostawiają na dysku tylko deskryptor `.desc`. Ich rekordy i [indeks `NULL`](pliki.md#plik-metadanych-meta) są wyłącznie w pamięci silnika.
 

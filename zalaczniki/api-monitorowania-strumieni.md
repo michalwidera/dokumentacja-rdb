@@ -164,15 +164,17 @@ Kody błędów obejmują między innymi `read_timeout`, `idle_timeout`, `client_
 
 ## Budowanie i testowanie
 
-API jest rozwijane razem z silnikiem, ale pozostaje opcjonalne. Zwykłe `ninja`, `ninja install`, `ninja test` i `ninja package` nie budują, nie instalują ani nie pakują API.
+API jest opcjonalne. Przy domyślnym `RDB_WITH_API=OFF` polecenia `ninja`, `ninja install`, `ninja test` i `ninja package` pomijają API.
 
 | Polecenie | Efekt |
 | --- | --- |
 | `ninja install-withapi` | Buduje i instaluje silnik oraz komponent `api`. |
-| `ninja test-api` | Buduje klienta testowego i uruchamia `ctest -L api`. |
-| `cmake -DRDB_WITH_API=ON .` | Dołącza komponent `api` do pakietów CPack i testy API do zwykłego celu `test`. |
+| `ninja test-api` | Buduje `xretractor`, `xqry` i oba programy testowe (`test_api_client`, `test_api_spawn`), uruchamia `ctest -L api` i zapisuje raport JUnit w `api-results/test_results.xml`. |
+| `cmake -DRDB_WITH_API=ON .` | Dodaje komponent `api` do pakietów CPack i włącza etykietę `api` w `ninja test`. Programy testowe nadal trzeba zbudować osobno. |
 
 API C++ jest konfigurowane zawsze, ale jego cele mają `EXCLUDE_FROM_ALL`. `xqry` ma własną jednostkę kompilacji Boost.JSON, dlatego silnik nie linkuje niczego z katalogu `api/`. Zależność biegnie wyłącznie od API do publicznego interfejsu procesu `xqry`.
+
+Samo `ctest -L api` nie buduje programów testowych. Jeśli któregoś brakuje, skrypt `api_clients.py` kończy się kodem 77 (pominięcie), a CTest może też zgłosić `Not Run` przed uruchomieniem skryptu. W CI osobny krok `API client tests` uruchamia cel `test-api`.
 
 Testy `st_api_fake` i `st_api_real` sprawdzają oba języki. Pierwszy obejmuje typy, `NULL`, błędne wyjście, przepełnienie i zamykanie procesu. Drugi używa prawdziwego `xretractor` i sprawdza niezależne subskrypcje, tablice, liczby wymierne, brakujący strumień oraz zatrzymanie serwera.
 

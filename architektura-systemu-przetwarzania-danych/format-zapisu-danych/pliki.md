@@ -1,6 +1,6 @@
 # Pliki
 
-Rozdział opisuje pięć plików tworzących kompletny zestaw artefaktu lub substratu: deskryptor schematu (`.desc`), główny plik danych binarnych, indeks metadanych (`.meta`), plik cienia danych (`.shadow`) i plik cienia indeksu (`.meta.shadow`). Dla każdego pliku przedstawiono format binarny, semantykę pól oraz reguły zapisu i odczytu. Rozdział obejmuje też klasę `metaData` - mechanizm kompresji RLE, obsługę przerw w transmisji, interfejs aktualizacji i persystencję po restarcie. Sekcja końcowa pokazuje relacje między wszystkimi plikami na poziomie operacji `append`, `update` i `read`.
+Magazyn może zawierać pięć rodzajów plików. Deskryptor `.desc` określa schemat, pliki danych przechowują rekordy, a `.meta` opisuje wartości `NULL` i przerwy. Pliki `.shadow` i `.meta.shadow` przechowują korekty danych i odpowiadających im wzorców `NULL`. Rozdział opisuje ich format, zapis, odczyt i odtwarzanie stanu po restarcie.
 
 Zakres rozdziału **nie obejmuje** mechanizmu rotacji plików między sesjami (→ [Rotacja](rotacja.md)) ani narzędzia inspekcji `xtrdb -s` (→ [Narzędzie inspekcji](narzedzie-inspekcji.md)).
 
@@ -52,7 +52,7 @@ RETMEMORY pojemność         # retencja cykliczna w pamięci
 }
 ```
 
-**Wynik `SELECT` lub substrat w RAM** - magazyn `MEMORY` z pierścieniem jednego rekordu (źródła efemeryczne `DECLARE` mają typ `BINFILE`, `TEXTSOURCE` albo `DEVICE`):
+**Wynik `SELECT` lub substrat w RAM** z pierścieniem o pojemności jednego rekordu w profilu `MEMORY`
 
 ```desc
 {
@@ -173,6 +173,8 @@ Plik danych to sekwencja rekordów o stałej długości, zapisywanych jeden po d
 | ...            | ...        | ...      |
 | (N-1) × R      | Rekord N-1 | R bajtów |
 
+Przy `RETENTION C S` tabela dotyczy pojedynczego segmentu. Dla zachowanego rekordu o indeksie `i` numer segmentu to `floor(i / C)`, a przesunięcie w nim to `(i % C) × R`. Na przykład przy `RETENTION 100 4` i `R = 8` rekord 235 zaczyna się na pozycji 280 w pliku z przyrostkiem `_segment_2`. Usunięcie starszych segmentów nie zmienia tej numeracji.
+
 Każdy rekord zawiera upakowane wartości pól w kolejności zdefiniowanej przez deskryptor:
 
 | Offset w rekordzie             | Pole    | Rozmiar       |
@@ -180,7 +182,7 @@ Każdy rekord zawiera upakowane wartości pól w kolejności zdefiniowanej przez
 | 0                              | pole\_0 | len\_0 bajtów |
 | len\_0                         | pole\_1 | len\_1 bajtów |
 | len\_0 + len\_1                | ...     | ...           |
-| len\_0 + len\_1 + ... + len\_n | pole\_n | len\_n bajtów |
+| len\_0 + len\_1 + ... + len\_(n-1) | pole\_n | len\_n bajtów |
 
 Operacja **append** (dodanie nowego rekordu) dopisuje dane na koniec pliku. Operacja **update** (modyfikacja istniejącego rekordu) - jeśli istnieje plik cienia - trafia do pliku cienia, a nie do pliku głównego.
 
@@ -215,28 +217,30 @@ Wydania do 0.1.17 włącznie zapisują także indeks strumieni w pamięci, przy 
 
 | Pozycja    | Zawartość                                  | Rozmiar  |
 | ---------- | ------------------------------------------ | -------- |
-| Nagłówek   | pole zarezerwowane (int64, zawsze 0)       | 8 bajtów |
+| Nagłówek | 8 zarezerwowanych bajtów, zerowanych w nowych plikach | 8 bajtów |
 | Wpis RLE 0 | `gapFlag \| count \| bitsetSize \| bitset` | zmienny  |
 | Wpis RLE 1 | `gapFlag \| count \| bitsetSize \| bitset` | zmienny  |
 | ...        | ...                                        | ...      |
-| Wpis RLE k | wpis bieżący (w pamięci)                   | zmienny  |
+| Wpis RLE k | `gapFlag \| count \| bitsetSize \| bitset` | zmienny  |
 
 ### Format wpisu RLE
 
-Każdy wpis opisuje ciąg kolejnych rekordów z identycznym wzorcem null:
+Wpis może opisywać serię kolejnych rekordów o jednakowym wzorcu `NULL` albo przerwę.
 
 | Pole          | Rozmiar       | Opis                             |
 | ------------- | ------------- | -------------------------------- |
 | `gapFlag`     | 1 B           | 0 = normalny rekord, 1 = przerwa |
 | `recordCount` | 8 B (size\_t) | liczba rekordów w ciągu          |
-| `bitsetSize`  | 8 B (size\_t) | liczba pól (N)                   |
+| `bitsetSize`  | 8 B (size\_t) | liczba pozycji deskryptora (N)                   |
 | `bitset`      | ⌈N/8⌉ B       | bit i = pole i ma wartość null   |
+
+`bitsetSize` uwzględnia też pozycje takie jak `RETENTION` i `TYPE`, mimo że nie zajmują miejsca w rekordzie danych. Na przykład osiem pól typu `INTEGER` i jedna pozycja `RETENTION 100 4` dają rekord o rozmiarze 32 B i maskę o długości 9 bitów. Na platformie z 8-bajtowym `size_t` jeden wpis RLE zajmuje wtedy 19 B, a plik `.meta` z nagłówkiem i jednym wpisem zajmuje 27 B.
 
 Wzorzec null dotyczy konkretnego rekordu: bit ustawiony dla jednego pola nie zmienia pozostałych pól ani innych rekordów opisanych tym samym deskryptorem. Liczbowe pole tablicowe `T[N]` jest jednym wpisem deskryptora i ma jeden wspólny bit null dla wszystkich N elementów; ustawiony bit oznacza null całego pola. Przy przekształceniu N pól skalarnych w jedno `T[N]` null w dowolnym z nich ustawia ten wspólny bit.
 
 ### Kompresja RLE
 
-Kolejne rekordy z tym samym wzorcem null są scalane w jeden wpis przez zwiększenie `recordCount`. Nowy wpis tworzony jest dopiero gdy wzorzec się zmienia.
+Przy dopisywaniu rekordów ten sam wzorzec `NULL` wydłuża serię przez zwiększenie `recordCount`. Zmiana wzorca lub przerwa kończy serię. Po korekcie wcześniejszego rekordu sąsiednie wpisy mogą mieć identyczny wzorzec.
 
 **10 rekordów, 2 pola, bez null:**
 
@@ -251,7 +255,7 @@ Kolejne rekordy z tym samym wzorcem null są scalane w jeden wpis przez zwiększ
 | wpis 0 | F     | 5     | \[F,F] |
 | wpis 1 | F     | 5     | \[F,T] |
 
-**Przerwa w transmisji po rekordzie 3:**
+**Przerwa po trzech rekordach**
 
 | Wpis   | isGap | count | bitset |
 | ------ | ----- | ----- | ------ |
@@ -261,7 +265,9 @@ Kolejne rekordy z tym samym wzorcem null są scalane w jeden wpis przez zwiększ
 
 ### Marker przerwy w transmisji (gap)
 
-Przerwa w transmisji (np. wyłączenie systemu, zanik sygnału) rejestrowana jest jako wpis z `isGap=true` i wszystkimi bitami null ustawionymi na `true`. Parametr `count` przechowuje długość przerwy w jednostkach interwału strumienia. Sam plik danych binarnych nie zawiera żadnych dodatkowych rekordów dla przerwy - informacja żyje wyłącznie w pliku `.meta`.
+Znacznik przerwy ma `isGap=true` i wszystkie bity `NULL` ustawione na `true`. Pole `recordCount` podaje czas trwania przerwy w jednostkach interwału strumienia. Znacznik nie zajmuje pozycji w pliku danych.
+
+Sam ciąg wyników `NULL` w zwykłym strumieniu `SELECT` pozostaje ciągiem rekordów. W planie RQL `streamInstance` włącza wykrywanie przerw dla deklarowanych źródeł z dodatnim interwałem. Ich indeks jest nieaktywny. Poniższe przykłady zapisu znacznika pokazują bezpośrednie użycie interfejsu `metaData`.
 
 ---
 
@@ -272,22 +278,23 @@ Plikiem `.meta` zarządza klasa `rdb::metaData`. Jest ona koordynatorem: sama ut
 | Jednostka | Nagłówek | Rola |
 | --------- | -------- | ---- |
 | `IndexRecord` | `indexRecord.hpp` | format pojedynczego wpisu i jego (de)serializacja |
-| `MetaIndexStore` | `metaIndexStore.hpp` | surowe I/O pliku `.meta` - nagłówek, wpisy zatwierdzone, cache |
+| `MetaIndexStore` | `metaIndexStore.hpp` | wpisy w pamięci, wyszukiwanie po numerze rekordu i zapis do `.meta` dla magazynów dyskowych |
+| `EntryTail` | `entryTail.hpp` | śledzenie pełnych wpisów w pliku i ponawianie nieudanych zapisów indeksu lub jego cienia |
 | `GapDetector` | `gapDetector.hpp` | maszyna stanów wykrywania przerw (nullfill, absorpcja, przerwa oczekująca) |
 | `splitSegment()`, `sumNonGapRecords()` | `rleSegment.hpp` | operacje na segmentach RLE |
 | `storageShadow` | `storageShadow.hpp` | wariant kierujący aktualizacje do cienia indeksu (`.meta.shadow`) |
 
 Sama `metaData` hermetyzuje trzy obszary odpowiedzialności:
 
-1. **Agregację RLE w pamięci** - buforuje bieżący segment (ostatnią serię rekordów z identycznym wzorcem null) w polu `currentEntry_`, nie zapisując go do pliku przy każdym rekordzie.
-2. **Trwałość danych** - wyłącznie zakończone segmenty (gdy wzorzec się zmienia lub gdy nastąpi jawne wywołanie `flushCurrentEntry()`) trafiają do pliku jako wpisy zatwierdzone (_committed_).
+1. **Agregację RLE** - kolejne rekordy z tym samym wzorcem `NULL` tworzą jedną serię.
+2. **Aktualizację indeksu** - `flushCurrentEntry()` dopisuje nowy wpis lub zastępuje ostatni, gdy seria trwa.
 3. **Indeks zapytań** - udostępnia interfejs do odpytywania wzorca null dla dowolnego rekordu oraz wykrywania przerw w transmisji.
 
 Klasa przechowuje dwa stany:
 
 | Stan | Lokalizacja | Opis |
 | ---- | ----------- | ---- |
-| Zatwierdzone segmenty | plik `.meta` na dysku | wszystkie zakończone przebiegi RLE |
+| Zatwierdzone wpisy | `MetaIndexStore` | Wpisy w pamięci, a dla magazynu dyskowego także w `.meta`. Po błędzie zapisu plik może zawierać starszą wersję indeksu. |
 | Segment bieżący (`currentEntry_`) | pamięć operacyjna | aktualnie akumulowany przebieg (jeszcze niezapisany lub do nadpisania) |
 
 ### Cykl życia obiektu
@@ -310,10 +317,10 @@ _Rys. 16. Cykl życia obiektu metaData_
 
 **Konstruktor** (`metaData(descriptor, path)`):
 - Inicjalizuje pusty `currentEntry_` na podstawie liczby pól deskryptora.
-- Wywołuje `loadIndex()` - jeżeli plik istnieje, wczytuje wszystkie zatwierdzone segmenty bez zmiany pliku, wyznacza `committedRecordCount_` i oznacza ostatni niegapowy segment jako możliwy do wydłużenia (umożliwia kontynuację serii RLE po restarcie).
-- Jeżeli plik nie istnieje, tworzy go i zapisuje nagłówek (8 bajtów zarezerwowanych, zera).
+- Wywołuje `loadIndex()`, które wczytuje pełne wpisy bez zmiany pliku i oblicza `committedRecordCount_`. Jeśli ostatni wpis opisuje serię rekordów, można ją wydłużyć. Znacznik przerwy kończy serię.
+- Przy otwarciu do zapisu tworzy brakujący plik indeksu z ośmiobajtowym nagłówkiem wypełnionym zerami.
 
-**Destruktor** automatycznie wywołuje `flushCurrentEntry()`, gwarantując, że bieżący bufor trafi na dysk nawet gdy program zakończy pracę w normalnym trybie.
+**Destruktor** po udanej inicjalizacji wywołuje `flushPendingEntry()`, a następnie `store_.settle()`. To ostatnia próba uzupełnienia pliku po błędzie zapisu. Jeśli zapis nadal się nie udaje, część zmian pozostanie tylko w pamięci do końca życia obiektu.
 
 ### Interfejs aktualizacji
 
@@ -324,13 +331,13 @@ Klasa wyróżnia trzy scenariusze zmiany stanu metadanych:
 Wywoływany przez `storage` po każdym dołączeniu nowego rekordu do pliku danych.
 
 ```
-wzorzec identyczny z currentEntry_?
-├─ TAK → zwiększ currentEntry_.recordCount (akumulacja RLE, brak I/O)
-└─ NIE → flushCurrentEntry() (poprzedni segment na dysk)
+Czy można wydłużyć bieżącą lub ostatnią zapisaną serię?
+├─ TAK → w razie potrzeby przywróć licznik z tail_.committedCount i zwiększ go o 1
+└─ NIE → flushCurrentEntry() dla oczekującej serii
           ustaw currentEntry_ = {nullBitset, count=1}
 ```
 
-Operacja I/O następuje **wyłącznie przy zmianie wzorca** - dla serii identycznych rekordów koszt to jedna inkrementacja licznika w pamięci.
+Po powrocie z `onRecordAppended()` metoda `storage::write()` wywołuje `flushCurrentEntry()` także przy niezmienionym wzorcu. W magazynie dyskowym oznacza to zapis po każdym udanym dopisaniu rekordu. RLE ogranicza liczbę wpisów w pliku. W magazynie `MEMORY` oba kroki odbywają się w RAM.
 
 #### `onRecordModified(index, nullBitset)`
 
@@ -340,8 +347,8 @@ Wywoływany przez `storage` przy aktualizacji istniejącego rekordu. Zachowanie 
 
 ```
 rekord w currentEntry_ (pamięć)?
-├─ TAK → splitSegment() w pamięci, nowe fragmenty dołączone do pliku
-└─ NIE → wczytaj plik, splitSegment(), przepisz plik (rewriteFile)
+├─ TAK → splitSegment(), zapisz wcześniejsze części, ostatnią zostaw w currentEntry_
+└─ NIE → podziel wpis z pamięci przez splitSegment(), wywołaj store_.rewrite()
 ```
 
 Przykład rozbicia segmentu `[allNull × 5]` przy modyfikacji rekordu 2:
@@ -381,7 +388,7 @@ _Rys. 17. Sekwencja rejestracji przerwy - onTransmissionGap_
 
 Klasa `storage` wywołuje `flushCurrentEntry()` po **udanym fizycznym dopisaniu rekordu**, po aktualizacji metadanych przez `onRecordAppended()`. Rekord pochłonięty przez mechanizm przerwy transmisji oraz odmowa dopisania do źródła tylko do odczytu kończą `write()` wcześniej. Nadpisanie istniejącego rekordu wywołuje `onRecordModified()`, które aktualizuje indeks główny albo jego cień, zależnie od rodzaju magazynu.
 
-`flushCurrentEntry()` zapisuje bieżący wpis indeksu do pliku, ograniczając ilość metadanych pozostających wyłącznie w pamięci procesu. Ten zapis nie obejmuje `fsync` po każdym rekordzie ani transakcyjnego zatwierdzenia danych wraz z indeksem, więc sam w sobie nie gwarantuje spójności po awarii procesu lub utracie zasilania. Test `ut_metaData_usage` sprawdza sekwencję dopisania i jawnego flushu; nie symuluje awarii procesu.
+W magazynie dyskowym `flushCurrentEntry()` zapisuje bieżący wpis indeksu do pliku, ograniczając ilość metadanych pozostających wyłącznie w pamięci procesu. Ten zapis nie obejmuje `fsync` po każdym rekordzie ani transakcyjnego zatwierdzenia danych wraz z indeksem, więc sam w sobie nie gwarantuje spójności po awarii procesu lub utracie zasilania. Test `ut_metaData_usage` sprawdza sekwencję dopisania i jawnego flushu; nie symuluje awarii procesu.
 
 Przepisanie indeksu przez `MetaIndexStore::rewrite()` zwraca `Result` z błędem `Errc::IO` i `errno`, jeśli nie uda się otworzyć lub zapisać pliku tymczasowego albo podmienić `.meta`. `onRecordModified()` przekazuje ten błąd przed zmianą stanu indeksu w pamięci; nie zapewnia to transakcji z wcześniejszym zapisem danych. `loadIndex()` tylko czyta plik; uszkodzony wpis jest błędem inicjalizacji, a magazyn odmawia otwarcia. Osobne ścieżki `appendEntry`, `overwriteLast` i `saveHeader` nadal nie mają takiej propagacji błędów; port #511 nie daje ogólnej gwarancji wykrycia każdej awarii zapisu metadanych. Regresje odmowy podmiany sprawdza `ut_metaData`.
 
@@ -392,10 +399,10 @@ Rozwiązanie: mechanizm **lazy overwrite** oznaczany flagą `tail_.dirty`.
 ```
 flushCurrentEntry() → zapis [wzorzec, count=2] na dysk
 onRecordAppended(ten sam wzorzec):
-    currentEntry_.count = 2 (przywrócony z dysku)
+    currentEntry_.recordCount = tail_.committedCount  (= 2)
     tail_.markDirty()        ← następny flush nadpisze, nie doda
-    currentEntry_.count++    → count = 3
-flushCurrentEntry() → seek na ostatni wpis, overwrite [wzorzec, count=3]
+    currentEntry_.recordCount++    → 3
+flushCurrentEntry() → overwriteLast([count=3])
     (rozmiar pliku bez zmian)
 ```
 
@@ -429,11 +436,11 @@ sequenceDiagram
 
 _Rys. 18. Mechanizm lazy overwrite - nadpisywanie ostatniego wpisu .meta_
 
-Dzięki temu plik `.meta` rośnie wyłącznie przy **zmianie wzorca null** - nie przy każdym rekordzie. Przy ciągłym napływie jednorodnych danych plik ma stały rozmiar niezależnie od liczby rekordów.
+W tym przykładzie trzy pierwsze rekordy zajmują jeden wpis w `.meta`. Zmiana wzorca `NULL` rozpoczyna nową serię. Znacznik przerwy również zajmuje osobny wpis.
 
-Strumień z `RETENTION` albo `VOLATILE` trzyma tylko najnowsze rekordy, więc jego indeks ma stałą granicę także wtedy, gdy wzorzec zmienia się co rekord. Wpisy rekordów, których magazyn już nie ma, silnik scala co pewien czas w jeden wpis z ich łączną liczbą i wzorcem samych `NULL`. Numeracja się nie zmienia: `meta` w `xtrdb` nadal podaje liczbę wszystkich zapisanych rekordów. Znaczniki przerw sprzed scalonych rekordów znikają razem z nimi. Wydania do 0.1.16 włącznie nie scalają wpisów i tam plik rośnie bez końca.
+W pierścieniu pamięciowym lub przy ograniczonej liczbie segmentów silnik okresowo zastępuje wpisy usuniętych rekordów jednym wpisem z ich łączną liczbą i wzorcem samych `NULL`. Numeracja rekordów pozostaje bez zmian. Starsze znaczniki przerw znikają, ale przerwa tuż przed pierwszym zachowanym rekordem zostaje. Przy `RETENTION C 0` liczba segmentów jest nieograniczona, więc ten mechanizm nie ogranicza wzrostu indeksu. Wydania do 0.1.16 włącznie nie scalają wpisów.
 
-Scalony indeks powstaje w pliku tymczasowym `<indeks>.tmp.<pid>.<n>`, który dopiero gotowy zastępuje `.meta`. Silnik zakłada go wyłącznie jako nowy plik, więc nie nadpisze pliku użytkownika. Pozostałość po przerwanym procesie usuwa następne otwarcie indeksu do zapisu. Jeżeli nazwa w `FILE` ma ponad 236 znaków, plik tymczasowy może nie powstać: dziennik zawiera wtedy `ERROR`, dane pozostają poprawne, a indeks rośnie. Wydania do 0.1.18 włącznie używają stałej nazwy `<strumień>.meta.tmp` w katalogu `STORAGE` i niszczą plik użytkownika o tej nazwie, także gdy jest on źródłem tego samego planu.
+Na dysku scalony indeks powstaje w pliku tymczasowym `<indeks>.tmp.<pid>.<n>`, który dopiero gotowy zastępuje `.meta`. Przy tworzeniu silnik pomija zajęte nazwy i próbuje najwyżej 16 wariantów. Przy otwieraniu indeksu do zapisu `removeLeftovers()` usuwa zwykłe pliki o takim wzorcu nazwy, jeśli są puste lub mają same zera w pierwszych maksymalnie 8 bajtach. Zarezerwuj te nazwy dla silnika. Jeżeli nazwa w `FILE` ma ponad 236 znaków, plik tymczasowy może nie powstać: dziennik zawiera wtedy `ERROR`, dane pozostają poprawne, a indeks rośnie. Wydania do 0.1.18 włącznie używają stałej nazwy `<strumień>.meta.tmp` w katalogu `STORAGE` i niszczą plik użytkownika o tej nazwie, także gdy jest on źródłem tego samego planu.
 
 ### Persystencja i odtwarzanie stanu
 
@@ -444,9 +451,9 @@ Po restarcie procesu nowy obiekt `metaData` wczytuje plik przez `loadIndex()` (s
 3. Jeżeli ostatni wpis **nie jest gap-em** - zostawia go w pliku i oznacza jako możliwy do wydłużenia. Pierwszy dopisany rekord o tym samym wzorcu null przenosi ten wpis do `currentEntry_`, a następny zapis nadpisuje go w miejscu (kontynuacja RLE po restarcie bez duplikacji).
 4. Wyznacza `committedRecordCount_` jako sumę `recordCount` wszystkich niegapowych wpisów w pliku.
 
-Otwarcie nie zmienia istniejącego pliku `.meta`, podobnie jak zamknięcie magazynu bez zapisu. Niepełny wpis na końcu pliku, ślad przerwanego zapisu, jest pomijany przy odczycie i znika z pliku przy pierwszym zapisie.
+Samo wczytanie istniejącego indeksu przez `loadIndex()` i zamknięcie go bez zapisu pozostawia plik bez zmian. Niepełny wpis na końcu pliku, ślad przerwanego zapisu, jest pomijany przy odczycie i znika z pliku przy pierwszym zapisie.
 
-Nieudany zapis indeksu, np. przy pełnym dysku, nie zatrzymuje silnika. W dzienniku pojawia się wtedy wpis ERROR `misses its latest entry after a failed write`, a komplet wpisów zostaje w pamięci. Następny zapis, a najpóźniej zamknięcie magazynu, usuwa z pliku urwany wpis i dopisuje brakujące. Jeśli miejsca zabraknie aż do końca pracy, w pliku nie będzie ostatnich wpisów. Tak samo działa `.meta.shadow`.
+Gdy nie uda się dopisać wpisu lub nadpisać ostatniego, silnik zachowuje pełny indeks w pamięci i zgłasza w dzienniku ERROR `misses its latest entry after a failed write`. Przy kolejnym zapisie, a także przy zamknięciu magazynu z zaległymi wpisami, `EntryTail` ponawia zapis od pierwszego niepotwierdzonego wpisu. Jeśli błąd utrzymuje się do zamknięcia, na dysku może zabraknąć ostatnich zmian. Ten sam mechanizm obsługuje `.meta.shadow`. Błąd podmiany całego indeksu przez `rewrite()` jest obsługiwany osobno.
 
 ```mermaid
 sequenceDiagram
@@ -455,7 +462,7 @@ sequenceDiagram
     participant Proc2 as Druga sesja
 
     Proc1->>F: zapisuje segmenty [A×500][B×200]
-    Note over Proc1: destruktor → flushCurrentEntry()
+    Note over Proc1: destruktor → flushPendingEntry() + settle()
     Proc1->>F: ostatni segment zatwierdzony
 
     Proc2->>F: loadIndex()
@@ -474,11 +481,11 @@ _Rys. 19. Persystencja i odtwarzanie stanu po restarcie_
 | `getNullBitset(i)` | Zwraca wzorzec null dla rekordu `i`. Metoda wirtualna: w wariancie `storageShadow` najpierw sprawdza nadpisania w `metaShadow` (od końca - ostatnie wygrywa), a dopiero przy braku wpisu sięga do głównego indeksu. |
 | `nullBitsetFor(i)` | Jak wyżej, ale dla rekordu spoza zakresu indeksu zwraca wzorzec „nic nie jest null" bez zgłoszenia błędu. Bezpośrednie `getNullBitset(i)` wymaga indeksu w zakresie; naruszenie tego warunku jest błędem niezmiennika, nie obsługiwalnym wyjątkiem. Pozwala `storage::read()` nałożyć metadane null na rekord, który w pliku danych jest, a w indeksie jeszcze go nie ma. Rekordu, którego nie ma w samym pliku danych, ten wzorzec nie dotyczy - `storage::read()` zgłasza wtedy brak rekordu i sam ustawia wzorzec all-null (→ [Odczyt rekordu, którego nie ma](#odczyt-rekordu-którego-nie-ma)). |
 | `isGapBefore(i)` | Zwraca `true`, jeżeli bezpośrednio przed rekordem `i` w indeksie RLE znajduje się wpis `isGap=true`. Rekord 0 nigdy nie ma przerwy przed sobą. |
-| `segments()` | Zwraca wszystkie segmenty RLE: zatwierdzone (z dysku) oraz bieżący (z pamięci), jeżeli jest niepusty. Nie obejmuje nadpisań z `.meta.shadow`. Służy do inspekcji i testów. |
+| `segments()` | Zwraca wpisy RLE z pamięci, z uwzględnieniem bieżącej serii i bez nadpisań z `.meta.shadow`. |
 | `totalRecords()` | Suma rekordów we wszystkich segmentach (committed + pending). |
 | `isEmpty()` | Skrót: `totalRecords() == 0`. |
 | `rotate(percounter, reopen)` | Rotuje plik indeksu: zapisuje oczekujący wpis i przemianowuje bieżący plik `.meta` na `.meta.old<N>`. Wywoływana przez destruktor `storage` przy zamknięciu sesji z `reopen=false`: odłącza wtedy indeks od pliku i nie tworzy nowego. Przy `reopen=true` zakłada pusty indeks do dalszego zapisu. Gdy `percounter < 0`, plik nie jest przemianowywany. |
-| `reset()` | Czyści indeks w miejscu: zeruje liczniki, przepisuje plik z samym nagłówkiem bez zmiany jego nazwy. Wywołuje też `discardShadow()`. Wywoływany przez `storage` przy czyszczeniu bez zachowania historii (np. po `purge()`). |
+| `reset()` | Zeruje liczniki i czyści indeks. W pliku `.meta` pozostaje sam nagłówek. Wariant `storageShadow::reset()` usuwa również nadpisania z cienia indeksu. |
 
 ### Interfejs cienia indeksu
 
@@ -488,7 +495,7 @@ Metody klasy `storageShadow` - wariantu indeksu wstrzykiwanego przez `makeMetaIn
 | -------- | ----------------- |
 | konstruktor | Wczytuje istniejące nadpisania z pliku `.meta.shadow` (`metaShadow::load()`), przywracając stan cienia po restarcie procesu. |
 | `mergeShadow()` | Scala nadpisania z cienia do głównego indeksu (aplikuje każde nadpisanie w kolejności zapisu - ostatnie wygrywa), a następnie usuwa plik `.meta.shadow`. Odpowiednik `merge()` dla pliku cienia danych. |
-| `discardShadow()` | Czyści listę nadpisań w pamięci i usuwa plik `.meta.shadow`. Wywoływany przy odrzuceniu cienia danych (purge, reset, rotacja). |
+| `discardShadow()` | Usuwa nadpisania z pamięci i plik `.meta.shadow`. Pozostawia główny indeks i pliki danych bez zmian. |
 | `metaShadowFilePath(p)` | Statyczna: zwraca ścieżkę pliku cienia indeksu odpowiadającą danemu plikowi `.meta`, bez tworzenia obiektu. Używana przez `storage` przy porządkowaniu zasobów. |
 
 ### Przykład użycia - typowy scenariusz produkcyjny
@@ -502,7 +509,7 @@ storage.write(rec3)           → onRecordAppended([F,F,F]) + flushCurrentEntry(
 Plik .meta po powyższych operacjach (4 flushe, 3 segmenty):
   [isGap=F, count=2, bitset=[F,F,F]]   ← wpis 0
   [isGap=F, count=1, bitset=[T,F,F]]   ← wpis 1  (rec2)
-  [isGap=F, count=1, bitset=[F,F,F]]   ← wpis 2  (rec3, bieżący w pamięci)
+  [isGap=F, count=1, bitset=[F,F,F]]   ← wpis 2  (rec3, po zapisie)
 
 getNullBitset(2) → [T,F,F]   (pole 0 rekordu 2 jest null)
 isGapBefore(2)  → false
@@ -513,13 +520,13 @@ totalRecords()  → 4
 
 ## Plik cienia (.shadow)
 
-Plik cienia umożliwia modyfikację zarejestrowanych rekordów bez niszczenia danych oryginalnych. Usunięcie pliku `.shadow` przywraca oryginalny stan danych.
+Plik cienia przechowuje poprawki bez zmiany oryginalnych bajtów. Samo usunięcie `.shadow` może pozostawić w `.meta.shadow` wzorce `NULL` z korekt. Przy wycofywaniu zmian trzeba uwzględnić oba cienie.
 
 ### Format wpisu
 
 | Pole       | Rozmiar       | Opis                           |
 | ---------- | ------------- | ------------------------------ |
-| `position` | 8 B (size\_t) | przesunięcie rekordu w pliku głównym w bajtach (`i × R`) |
+| `position` | 8 B (size\_t) | przesunięcie w bajtach w pliku danych danego segmentu lub w pojedynczym pliku danych |
 | `data`     | R bajtów      | nowe wartości rekordu          |
 
 Każda modyfikacja dopisuje nowy wpis na koniec pliku cienia. Przy wielu modyfikacjach tego samego rekordu plik może zawierać wiele wpisów dla tej samej pozycji - aktualny jest ostatni.
@@ -545,7 +552,7 @@ Rys. 20 przedstawia logikę odczytu rekordu: system najpierw sprawdza wpis w `.s
 
 ### Scalanie (merge)
 
-Operacja `merge()` scala zmiany z pliku cienia do pliku głównego i zeruje plik cienia. Po scaleniu dane oryginalne są bezpowrotnie nadpisane.
+Metoda `posixBinaryFileWithShadow::merge()` przenosi poprawki z pełnych, odczytanych wpisów do pliku głównego, po czym skraca cień danych do zera. Pomija wpisy, których nie udało się odczytać w całości. Wywołujący musi osobno scalić wzorce `NULL` metodą `storageShadow::mergeShadow()`. Klasa `storage` nie udostępnia wspólnej operacji `merge()`.
 
 ```mermaid
 sequenceDiagram
@@ -589,13 +596,14 @@ Plik `.meta.shadow` jest odpowiednikiem `.shadow` na poziomie indeksu null. Reje
 Plik `.meta.shadow` jest tworzony automatycznie, gdy spełnione są dwa warunki:
 
 1. Magazyn jest typu `DEFAULT` lub `POSIXSHD` - czyli taki, który trzyma modyfikacje rekordów w pliku `.shadow` (nie w pliku głównym).
-2. W danej sesji wykonana zostanie przynajmniej jedna modyfikacja istniejącego rekordu (`storage::write()` na indeks inny niż maksymalny).
+2. Zapis dotyczy istniejącego rekordu, czyli indeksu mniejszego od liczby zapisanych rekordów.
 
 Warunek 1 nie jest przełącznikiem trybu, lecz **wyborem klasy**. Przy inicjalizacji magazynu fabryka `makeMetaIndex()` (`accessorFactory.hpp`) pyta akcesor o `hasShadow()` i zwraca:
 
 | Warunek | Zwracany obiekt | Zachowanie |
 | ------- | --------------- | ---------- |
-| źródło deklarowane (`DECLARE`) | `metaData` z pustą ścieżką | wariant inertny - indeks działa w pamięci, nic nie trafia na dysk |
+| źródło deklarowane (`DECLARE`) | `metaData` z pustą ścieżką | indeks nieaktywny, bez odczytu i zapisu pliku |
+| magazyn `MEMORY` | `metaData` z `kInMemoryIndex` | aktywny indeks RLE wyłącznie w RAM |
 | akcesor ma plik cienia danych | `storageShadow` | `onRecordModified()` kieruje nadpisania do `metaShadow` (`.meta.shadow`) |
 | pozostałe | `metaData` | modyfikacje przepisują główny indeks `.meta` |
 
@@ -633,14 +641,14 @@ _Rys. 22. Priorytety odczytu wzorca null - główny indeks vs. cień indeksu_
 
 ### Cykl życia
 
-Plik `.meta.shadow` jest zarządzany równolegle z plikiem cienia danych:
+Tabela zestawia odpowiadające sobie operacje na obu cieniach. Przy scalaniu to wywołujący koordynuje oba kroki.
 
 | Zdarzenie na pliku `.shadow` | Akcja na `.meta.shadow` |
 | ---------------------------- | ----------------------- |
 | Pierwsza modyfikacja rekordu | Tworzenie pliku; dołączenie pierwszego wpisu |
 | Kolejne modyfikacje | Dołączanie kolejnych wpisów |
 | `merge()` - scalenie cienia z plikiem głównym | `mergeShadow()` - nadpisania aplikowane do `.meta`; plik usuwany |
-| `purge()` / `reset()` - odrzucenie cienia | `discardShadow()` - plik usuwany bez scalania |
+| `storage::purge()` usuwa **wszystkie rekordy** i czyści cień danych | `storageShadow::reset()` czyści indeks główny i usuwa cień indeksu |
 | Restart procesu | konstruktor `storageShadow` → `metaShadow::load()` - plik odczytywany; nadpisania przywrócone w pamięci |
 | Usunięcie tymczasowego magazynu (destruktor) | Plik `.meta.shadow` usuwany razem z `.meta` |
 
@@ -648,7 +656,7 @@ Plik `.meta.shadow` jest zarządzany równolegle z plikiem cienia danych:
 
 Po restarcie procesu nowy obiekt `storageShadow` przywraca stan cienia już w konstruktorze, przez `metaShadow::load()` (Rys. 23):
 
-1. Odczytuje wszystkie wpisy z `.meta.shadow` (brak nagłówka - format bezpośredni).
+1. Odczytuje pełne wpisy z `.meta.shadow` bez pomijania nagłówka, bo ten plik go nie ma.
 2. Ładuje je do listy nadpisań w kolejności zapisu.
 3. `getNullBitset()` i kolejne `onRecordModified()` działają tak samo jak przed restartem.
 
@@ -659,7 +667,7 @@ sequenceDiagram
     participant MS as .meta.shadow
     participant Meta as .meta
 
-    Proc1->>Meta: onRecordAppended([F,F,F]) × 5
+    Proc1->>Meta: (onRecordAppended([F,F,F]) + flushCurrentEntry()) × 5
     Proc1->>MS: onRecordModified(2, [T,T,T]) → dołącz wpis (index=2)
     Note over Meta: .meta bez zmian [allPresent×5]
     Note over MS: .meta.shadow: [(index=2, [T,T,T])]
@@ -670,7 +678,7 @@ sequenceDiagram
     Proc2->>MS: konstruktor storageShadow → metaShadow::load()
     MS-->>Proc2: [(index=2, [T,T,T])]
     Note over Proc2: getNullBitset(2) → [T,T,T]
-    Proc2->>Meta: mergeShadow() → applyModificationToMainIndex(2, [T,T,T])
+    Proc2->>Meta: mergeShadow() → metaData::onRecordModified(2, [T,T,T])
     Proc2->>MS: usuń plik .meta.shadow
 ```
 
@@ -699,9 +707,9 @@ getNullBitset(2) → [F,F,F]  (z .meta.shadow)
 getNullBitset(1) → [F,F,F]  (z .meta)
 
 # Po scaleniu:
-storage.merge() → .shadow wchłonięty do pliku głównego
-storageShadow.mergeShadow() → .meta przebudowany, .meta.shadow usunięty
-# .meta po merge: [isGap=F, count=5, [F,F,F]]  (wszystkie rekordy pełne)
+posixBinaryFileWithShadow::merge() → .shadow wchłonięty do pliku głównego
+storageShadow::mergeShadow() → .meta przebudowany, .meta.shadow usunięty
+# .meta po scaleniu: trzy wpisy o licznościach 2, 1 i 2, każdy z [F,F,F]
 ```
 
 > **_NOTE:_** Mechanizm `.meta.shadow` jest testowany w testach jednostkowych `ut_metaShadow_usage` (format i cykl życia pliku cienia) oraz `ut_storageShadow_usage` (integracja z `metaData` i akcesorem).
@@ -736,7 +744,7 @@ graph LR
 
 _Rys. 24. Relacja pomiędzy operacjami zapisu, modyfikacji i odczytu artefaktu (typy `DEFAULT` i `POSIXSHD`)_
 
-Rys. 24 przedstawia przepływ operacji `append`, `update` i `read` przez warstwę `storage` oraz ich bezpośredni wpływ na plik danych, `.meta`, `.shadow` i `.meta.shadow`. O rodzaju zapisu decyduje indeks rekordu: `N` równy lub większy od liczby rekordów to `append`, mniejszy to `update`. Wpis w `.shadow` jest kluczowany przesunięciem w bajtach (`N·size`, przy retencji liczonym względem segmentu), wpis w `.meta.shadow` indeksem rekordu `N`. Rekord złożony wyłącznie z wartości null poza fazą nullfill nie trafia do pliku głównego - zostaje po nim wpis przerwy w `.meta`. Warstwa cienia istnieje tylko dla typów `DEFAULT` i `POSIXSHD`; w pozostałych typach (`POSIX`, `DIRECT`, `GENERIC`, `MEMORY`) `update` nadpisuje rekord bezpośrednio w pliku głównym i w `.meta`.
+Na rys. 24 zapis z indeksem `N` mniejszym od liczby rekordów jest korektą, pozostałe zapisy są próbami dopisania rekordu. W `.shadow` kluczem jest przesunięcie w bajtach w danym pliku, a w `.meta.shadow` indeks rekordu w całym strumieniu. Przy włączonym wykrywaniu przerw silnik może pochłonąć dopisywany rekord złożony z samych `NULL` i uwzględnić go w długości przerwy. Cienie mają tylko profile `DEFAULT` i `POSIXSHD`. W profilach `POSIX`, `DIRECT` i `GENERIC` korekta trafia do pliku danych i głównego indeksu. W `MEMORY` zmienia rekord w pierścieniu i indeks w RAM.
 
 ## Punkt wyjścia - plik binarny bez metadanych
 
@@ -747,7 +755,7 @@ Najprostszy możliwy zapis serii czasowej to sekwencja surowych wartości w plik
 - Każda modyfikacja historycznego rekordu niszczy dane oryginalne nieodwracalnie.
 - Zmiana struktury rekordu unieważnia cały plik.
 
-RetractorDB rejestruje dane z czujników działających w czasie rzeczywistym, gdzie przerwy zasilania, zaniki sygnału i konieczność retrospektywnej korekty danych są normalnym zjawiskiem eksploatacyjnym, nie wyjątkiem. Struktura pięciu plików odpowiada bezpośrednio na każde z tych ograniczeń.
+W rejestracji pomiarów trzeba uwzględnić przerwy zasilania, zaniki sygnału i późniejsze korekty. Każdy rodzaj pliku ma w tym osobne zadanie.
 
 ## Co wnosi każdy plik
 
@@ -755,8 +763,7 @@ RetractorDB rejestruje dane z czujników działających w czasie rzeczywistym, g
 
 Plik danych binarnych jest bezużyteczny bez znajomości struktury rekordu. Deskryptor przechowuje tę wiedzę obok danych, co oznacza:
 
-- Dane można odczytać i zinterpretować bez dostępu do kodu źródłowego ani konfiguracji - wystarczy plik `.desc`.
-- Narzędzie `xtrdb` może analizować dowolny artefakt bez dodatkowych parametrów.
+- Deskryptor wystarcza do ustalenia układu bajtów w rekordzie. Wzorce `NULL` i przerwy odczytuje się z indeksu.
 - Zmiana struktury strumienia (dodanie pola, zmiana typu) jest jawna i wersjonowalna.
 - Pole `TYPE` w deskryptorze decyduje o strategii składowania, co pozwala temu samemu silnikowi obsługiwać trwałe artefakty, ulotne efemerydy i zewnętrzne źródła danych bez zmiany logiki zapytań.
 
@@ -767,14 +774,14 @@ Seria czasowa z dziurami, traktowana jako ciągła, prowadzi do błędnych oblic
 - Odróżnienie rekordu z wartością zero od rekordu nieobecnego (null) - semantycznie zupełnie różnych stanów.
 - Rejestrację przerw w transmisji bez wstawiania fikcyjnych rekordów do pliku danych - plik binarny pozostaje gęsty i adresowalny pozycyjnie.
 - Kompresję RLE - typowe serie czasowe mają długie okresy bez null, więc koszt metadanych jest bliski zeru dla danych dobrej jakości.
-- Możliwość odtworzenia dokładnego harmonogramu rejestracji, w tym długości przerw, co jest niezbędne przy obliczaniu interwałów w algebrze strumieni.
+- Odczyt długości zachowanych przerw w jednostkach interwału strumienia.
 
 **Plik cienia (`.shadow`) - niedestruktywna korekta danych**
 
 W systemach pomiarowych korekta błędnych próbek po fakcie jest standardową procedurą. Nadpisanie pliku binarnego jest nieodwracalne i usuwa dowód oryginalnego pomiaru. Plik cienia:
 
-- Pozwala skorygować dowolny historyczny rekord bez modyfikacji pliku głównego.
-- Zachowuje oryginalny pomiar jako domyślny - usunięcie pliku `.shadow` w pełni przywraca stan wyjściowy.
+- Pozwala skorygować zachowany rekord bez modyfikacji pliku głównego.
+- Przechowuje nowszą wersję danych, którą odczyt wybiera przed oryginałem.
 - Umożliwia scalenie (`merge`) korekt do pliku głównego wtedy, gdy jest to świadoma decyzja operatora, nie skutek uboczny zapisu.
 - Separuje dane certyfikowane (plik główny) od danych roboczych (plik cienia), co ma znaczenie w zastosowaniach wymagających audytowalności.
 
@@ -784,5 +791,5 @@ Korekta rekordu w pliku cienia danych musi znaleźć odzwierciedlenie w indeksie
 
 - Utrzymuje spójność między parami: `plik główny ↔ .meta` oraz `.shadow ↔ .meta.shadow`.
 - Pozwala `getNullBitset()` zwrócić aktualny wzorzec null dla skorygowanego rekordu bez modyfikowania głównego indeksu.
-- Śledzi cykl życia pliku cienia danych - scalany i usuwany dokładnie razem z `.shadow`.
-- Umożliwia pełne odtworzenie stanu po restarcie: nadpisania załadowane z `.meta.shadow` są natychmiast dostępne bez ponownego skanowania pliku cienia danych.
+- Pozwala osobno scalić lub odrzucić poprawki do wzorców `NULL`.
+- Po ponownym otwarciu udostępnia pełne wpisy nadpisań z `.meta.shadow` bez skanowania cienia danych.
