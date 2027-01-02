@@ -1,6 +1,6 @@
 # API Python i Jupyter
 
-Ten rozdział opisuje API silnika osadzonego w pakiecie `retractordb` 0.1.18, wraz z kontraktem katalogu magazynu. [Instalację wheel i Jupyter](../instalacja-systemu/python-jupyter.md), [budowanie biblioteki](../instalacja-systemu/python-build.md) oraz [odbiór notebooków](notebook-acceptance.md) opisują osobne strony. [Historia C2/C3](embedded-integration-history.md) nie zastępuje tego kontraktu.
+Ten rozdział opisuje API silnika osadzonego w pakiecie `retractordb` 0.1.19, wraz z kontraktem katalogu magazynu. [Instalację wheel i Jupyter](../instalacja-systemu/python-jupyter.md), [budowanie biblioteki](../instalacja-systemu/python-build.md) oraz [odbiór notebooków](notebook-acceptance.md) opisują osobne strony. [Historia C2/C3](embedded-integration-history.md) nie zastępuje tego kontraktu.
 
 ## Role i zakres
 
@@ -124,7 +124,7 @@ Wydanie 0.1.18 po końcu planu pobiera jeszcze po bloku z pozostałych iterator�
 
 Blok to tablica 1D dla strumienia z jednym polem skalarnym, tablica `(rekordy, wartości)` dla pól liczbowych albo tablica strukturalna lub słownik kolumn z dokładnie tymi polami, które ma strumień. Pole całkowite przyjmuje tylko liczby całkowite ze swojego zakresu, a `STRING[N]` tekst do N bajtów. Niepasujący blok daje `ConfigError` i nie zmienia kolejki. NULL podaje się jawnie: maską `numpy.ma` albo, w `push()`, argumentem `nulls`. Zamaskowany element tablicy czyni całe pole NULL. NaN pozostaje wartością NaN, chyba że `push()` dostanie `nan_as_null=True`.
 
-Tę funkcję mają koła od wydania 0.1.18 i każdy lokalny moduł zbudowany ze źródeł od wydania 0.1.19. Źródła 0.1.18 wymagają budowy z `-DRDB_HOST_INPUT=ON` ([budowanie biblioteki](../instalacja-systemu/python-build.md#moduł-z-drzewa-budowy)); bez tej opcji `compile(inputs=...)` zgłasza tam `ConfigError` z jej nazwą. Wariant modułu podaje `retractordb._core.HOST_INPUT`, od wydania 0.1.19 zawsze `True`. Kolejne kroki pokazuje notebook [`j6_push.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.18/api/python/notebooks/j6_push.ipynb).
+Tę funkcję mają koła od wydania 0.1.18 i każdy lokalny moduł zbudowany ze źródeł od wydania 0.1.19. Źródła 0.1.18 wymagają budowy z `-DRDB_HOST_INPUT=ON` ([budowanie biblioteki](../instalacja-systemu/python-build.md#moduł-z-drzewa-budowy)); bez tej opcji `compile(inputs=...)` zgłasza tam `ConfigError` z jej nazwą. Wariant modułu podaje `retractordb._core.HOST_INPUT`, od wydania 0.1.19 zawsze `True`. Kolejne kroki pokazuje notebook [`j6_push.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.19/api/python/notebooks/j6_push.ipynb).
 
 ## Katalog magazynu i dostęp offline
 

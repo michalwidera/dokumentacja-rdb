@@ -4,7 +4,7 @@
 
 ## Pierwszy rysunek
 
-Po [instalacji wydania 0.1.18](../../instalacja-systemu/linux-releases.md) wykonaj poniższe polecenia w pustym katalogu. Do narysowania tego planu wystarczy plik zapytania. Nie musisz tworzyć pliku z próbkami `input.txt`.
+Po [instalacji wydania 0.1.19](../../instalacja-systemu/linux-releases.md) wykonaj poniższe polecenia w pustym katalogu. Do narysowania tego planu wystarczy plik zapytania. Nie musisz tworzyć pliku z próbkami `input.txt`.
 
 ```bash
 mkdir -p demo
