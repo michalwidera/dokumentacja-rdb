@@ -19,7 +19,7 @@ Otwórz `plan.svg` w przeglądarce. Zielone koło oznacza źródło `src`, z kt�
 
 <figure><img src="../../assets/rql2svg-plan.svg" alt="Plan zapytania wygenerowany przez rql2svg: zielone źródło src o interwale 1/2 zasila strumień wynikowy dst z kartą pola a*2"><figcaption><p>Plan zapytania z przykładu <code>demo/plan.rql</code> wygenerowany poleceniem <code>rql2svg --cards</code></p></figcaption></figure>
 
-Znaczenie wszystkich znaków na rysunku wyjaśnia rozdział [Notacja graficzna planów zapytań](../../notacja-graficzna/README.md).
+Znaczenie wszystkich znaków na rysunku wyjaśnia rozdział [Notacja graficzna planów zapytań](../../notacja-graficzna/).
 
 W [przykładzie z trzema źródłami](../../kompilacja-zapytan/debugowanie-kompilacji.md#plan-zapytania-w-svg) możesz porównać rysunek z tekstowym planem i sprawdzić, które strumienie zasilają wynik.
 

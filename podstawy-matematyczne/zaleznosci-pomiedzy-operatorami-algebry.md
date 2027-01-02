@@ -8,4 +8,4 @@ Przedstawiony rysunek stanowi też graficzne podsumowanie treści zaprezentowany
 
 Na rysunku `var` oznacza argument operatora. Dla `C & var` podajemy interwał B, a dla `C % var` interwał A. Oba muszą być dłuższe od interwału C. Wartości bezwzględne na rysunku mają zastosowanie tylko w tej dziedzinie. Różnica `C - var` zachowuje całe rekordy. Aby otrzymać wyłącznie pola A lub B, wybieramy je na liście `SELECT`. Zobacz [definicje operatorów](algebra-regularnych-serii-czasowych.md).
 
-Rys. 2 przedstawia relacje algebraiczne, a nie przepływ danych. Plany zapytań rysuje się w osobnej notacji, opisanej w rozdziale [Notacja graficzna planów zapytań](../notacja-graficzna/README.md).
+Rys. 2 przedstawia relacje algebraiczne, a nie przepływ danych. Plany zapytań rysuje się w osobnej notacji, opisanej w rozdziale [Notacja graficzna planów zapytań](../notacja-graficzna/).

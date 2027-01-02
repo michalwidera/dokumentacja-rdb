@@ -1,6 +1,6 @@
 # Znaki węzłów
 
-Każdy operator klauzuli `FROM` jest na rysunku błękitnym pierścieniem z symbolem w środku. Operatory różnią się symbolem, liczbą wejść i tym, co wisi pod pierścieniem. Rysunek poniżej zawiera wszystkie operatory oprócz przesunięcia `>`, które pokazuje [pierwszy przykład](README.md#pierwszy-przykład).
+Każdy operator klauzuli `FROM` jest na rysunku błękitnym pierścieniem z symbolem w środku. Operatory różnią się symbolem, liczbą wejść i tym, co wisi pod pierścieniem. Rysunek poniżej zawiera wszystkie operatory oprócz przesunięcia `>`, które pokazuje [pierwszy przykład](./#pierwszy-przykład).
 
 ```rql
 {{#include ../regen/notacja-operatory.rql}}
@@ -27,7 +27,7 @@ Kilka znaków wymaga dodatkowego komentarza:
 * Rozplot `&` odtwarza lewą składową przeplotu, a `%` prawą. Plakietka podaje interwał drugiej składowej, tak jak argument w zapytaniu. Wzory i warunki znajdziesz w [definicjach operatorów](../podstawy-matematyczne/algebra-regularnych-serii-czasowych.md).
 * Różnica nie zmienia schematu, tylko interwał. Za jej pierścieniem nie ma ukośnika, a stempel powtarza wartość z plakietki.
 * Przesunięcie nie zmienia interwału ani liczby pól. Zmienia początek logiczny strumienia, który rysunek pokazuje odcinkiem `O = +m` (zobacz [Znaki krawędzi i kolory](znaki-krawedzi-i-kolory.md#początek-logiczny-o-i-ogon-w)).
-* Plakietka okna AGSE nazywa rozmiar okna literą `L`. Odpowiada on parametrowi `w` z rozdziału [Ruchome okno danych AGSE](../realizacja-zapytan/ruchome-okno-danych-agse/README.md). Ujemny rozmiar plakietka pokazuje ze znakiem minus.
+* Plakietka okna AGSE nazywa rozmiar okna literą `L`. Odpowiada on parametrowi `w` z rozdziału [Ruchome okno danych AGSE](../realizacja-zapytan/ruchome-okno-danych-agse/). Ujemny rozmiar plakietka pokazuje ze znakiem minus.
 * Redukcja zwija wszystkie pola rekordu do jednej wartości. Symbol w pierścieniu odpowiada słowu kluczowemu, przy czym `SUMC` ma symbol `Σ`. Trzyliterowe symbole są pisane mniejszą czcionką, żeby zmieściły się w pierścieniu.
 * Gdy parametr jest stałą `LET`, plakietka pokazuje jej nazwę, np. `m = lag` (zobacz [Stan i reguły](stan-i-reguly.md)). Zmienna `VAR` nie może być parametrem operatora, bo parametr ustala kształt planu już podczas kompilacji.
 

@@ -21,7 +21,7 @@ Przy gęstych planach, np. gdy jedno źródło ma wielu odbiorców, układ może
 
 ## Widok uproszczony
 
-Opcja `--alphabet` rysuje zwarty schemat przepływu, wygodny na slajd albo do szybkiego przeglądu. Rysunek poniżej przedstawia ten sam plan co [pierwszy przykład](README.md#pierwszy-przykład).
+Opcja `--alphabet` rysuje zwarty schemat przepływu, wygodny na slajd albo do szybkiego przeglądu. Rysunek poniżej przedstawia ten sam plan co [pierwszy przykład](./#pierwszy-przykład).
 
 <figure><a href="../assets/notacja-alfabet.svg"><img src="../assets/notacja-alfabet.svg" alt="Ten sam plan F = ((B#D)+A)>2 w widoku uproszczonym: bez stempli przy źródłach, bez O i W, bez liter portów, z ujściem skierowanym skosem i podpisanym out"></a><figcaption><p>Plan z pierwszego przykładu narysowany poleceniem <code>rql2svg --alphabet</code></p></figcaption></figure>
 
